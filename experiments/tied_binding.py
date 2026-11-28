@@ -192,17 +192,24 @@ def deep_reading(net, X, pT, rng, n=4000):
     x = X[idx]
     k1, _ = net.read1(x, rng)
     k2 = net.read2(k1, rng)
-    cls = (x[:, w.checks[0, 0]] - x[:, w.checks[0, 1]]) % w.q
-    j = np.zeros((net.K2, w.q))
-    np.add.at(j, (k2[:, 0], cls), 1); j /= j.sum()
-    pk, pc = j.sum(1, keepdims=True), j.sum(0, keepdims=True)
-    return float(np.sum(j * np.log(np.maximum(j, 1e-300) / np.maximum(pk @ pc, 1e-300))) / np.log(w.q))
+    best = []
+    for p in range(w.C // 2):                                                                # each pair's class against its best-matching level-2 group
+        cls = (x[:, w.checks[2 * p, 0]] - x[:, w.checks[2 * p, 1]]) % w.q
+        mi = []
+        for g in range(k2.shape[1]):
+            j = np.zeros((net.K2, w.q))
+            np.add.at(j, (k2[:, g], cls), 1); j /= j.sum()
+            pk, pc = j.sum(1, keepdims=True), j.sum(0, keepdims=True)
+            mi.append(float(np.sum(j * np.log(np.maximum(j, 1e-300) / np.maximum(pk @ pc, 1e-300))) / np.log(w.q)))
+        best.append(max(mi))
+    return float(np.mean(best))
 
 
 def evaluate(net, w, X, valid, rng):
-    pT = valid / valid.sum()
-    p = net.marginal(X)
-    kl = float(np.sum(pT[valid] * np.log(pT[valid] / np.maximum(p[valid], 1e-12))))
+    Xv = X[valid]
+    pv = net.marginal(Xv)
+    kl = float(np.mean(np.log((1 / len(Xv)) / np.maximum(pv, 1e-12))))
+    p = pv; valid = np.ones(len(Xv), bool); X = Xv; pT = np.full(len(Xv), 1 / len(Xv))
     b = binding(net, X, pT, rng)
     sc, worst = assign(b)
     k2, k1, x = net.write(rng, 4000)
@@ -324,10 +331,10 @@ if __name__ == '__main__':
     ap.add_argument('--out', default='/var/tmp/jbauer/tied_binding/main.json')
     ap.add_argument('--samples', type=float, default=6e5); ap.add_argument('--seeds', type=int, default=8)
     ap.add_argument('--arms', default='|'.join(ARMS)); ap.add_argument('--worlds', default='tied,free')
-    ap.add_argument('--a', type=float, default=.1); ap.add_argument('--eps', type=float, default=.003); ap.add_argument('--watch', type=float, default=0); ap.add_argument('--stage', type=float, default=0); ap.add_argument('--slow2', type=float, default=1.); ap.add_argument('--gate2', type=float, default=0.); ap.add_argument('--pass_on', type=float, default=0.); ap.add_argument('--explain', action='store_true'); ap.add_argument('--part', default='both'); ap.add_argument('--nosleep2', action='store_true'); ap.add_argument('--learned_wiring', action='store_true')
+    ap.add_argument('--a', type=float, default=.1); ap.add_argument('--eps', type=float, default=.003); ap.add_argument('--watch', type=float, default=0); ap.add_argument('--stage', type=float, default=0); ap.add_argument('--slow2', type=float, default=1.); ap.add_argument('--gate2', type=float, default=0.); ap.add_argument('--pass_on', type=float, default=0.); ap.add_argument('--explain', action='store_true'); ap.add_argument('--part', default='both'); ap.add_argument('--nosleep2', action='store_true'); ap.add_argument('--learned_wiring', action='store_true'); ap.add_argument('--C', type=int, default=2)
     args = ap.parse_args()
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    jobs = [(arm, world, s, 2, 3, 3, args.a, args.eps, args.samples, args.watch, args.stage, args.slow2, args.gate2, args.pass_on, args.explain, args.part, not args.nosleep2, args.learned_wiring) for world in args.worlds.split(',') for arm in args.arms.split('|') for s in range(args.seeds)]
+    jobs = [(arm, world, s, args.C, 3, 3, args.a, args.eps, args.samples, args.watch, args.stage, args.slow2, args.gate2, args.pass_on, args.explain, args.part, not args.nosleep2, args.learned_wiring) for world in args.worlds.split(',') for arm in args.arms.split('|') for s in range(args.seeds)]
     t0 = time.time()
     with Pool(min(30, len(jobs))) as pool:
         res = pool.map(run, jobs, chunksize=1)

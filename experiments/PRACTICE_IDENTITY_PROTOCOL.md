@@ -2,14 +2,14 @@
 
 28 November 2026. Not pre-registered: written after the runs, in the order the decisions were taken (UK times).
 
-## Identity (14:30-15:00)
+## Identity (14:30-14:55)
 Derived first, then checked. For a teacher uniform on S, a verdict 1_S and own samples credited with their writing state, the expected
 practice update is sum_{x in S} p(x) phibar(x); watching with the exact posterior gives |S|^-1 sum_S phibar(x). Equal up to p(S) when p is flat
 on S. Checks: `practice_identity.py` (exact enumeration, writers flat on S by construction, and random writers), `practice_identity_sampled.py`
 (order-m world, one group of q^(m-1) states, q/m in (2,3) (2,4) (2,5) (3,3), shared random start 0.01 / 0.3 / 1 / 4, half own samples,
 8 seeds, time to KL < 0.1). Prediction written before the sampled run: no practice variant beats teacher strings alone per sample.
 
-## Tied network (15:10-16:30)
+## Tied network (14:55-15:45)
 `tied_binding.py`. Two checks of three Z_3 blocks, tied (classes equal, 27 strings) or free (81). Two level-1 groups of 9 states wired to all
 blocks, one level-2 group of 3 states; separate reader and writer; rule P <- P + eps (e - P), eps 0.003, start tilt 0.1, batches of 64.
 Sequence of runs and what each changed:
@@ -38,7 +38,7 @@ python3 tied_binding_plot.py --dir /var/tmp/jbauer/tied_binding --out ../tex/fig
 ```
 All outputs: `/nfs/gatsbystor/jbauer/generative-learning/results/practice_identity/`.
 
-## Later runs (16:40-17:30)
+## Later runs (15:45-16:20)
 7. novelty-weighted verdict (`'offline practice, novelty-weighted verdict'`, `'practice, novelty-weighted verdict'`): each check unit keeps a
    running share of own triples (rate 0.02 per batch); an accepted own sample is kept with probability min(1, w / 9),
    w = prod_c teacher share(t_c) / own share(t_c). 16 seeds, stage 1e6. Motivated by the identity's on-policy term after plain offline practice
@@ -50,6 +50,6 @@ All outputs: `/nfs/gatsbystor/jbauer/generative-learning/results/practice_identi
     teacher strings. 32 seeds, stage 1e6, verdict arms.
 12. Twin fixed to practise on its own samples in parallel (before, it only watched); rerun 32 seeds (`twin_practising.json`); the figure uses
     `main_v2.json` = main.json with the twin arm replaced by this rerun.
-13. Rate separation instead of a schedule (19:00): `--slow2 0.03` and `0.01`, no stage, 16 seeds, tied world; then the main configuration
+13. Rate separation instead of a schedule (16:20-16:45): `--slow2 0.03` and `0.01`, no stage, 16 seeds, tied world; then the main configuration
     becomes `--slow2 0.01` (32 seeds, all arms, both worlds; shares 16 seeds): `slow_main.json`, `slow_shares.json`. The figure is drawn from
     these with `--main slow_main.json --shares slow_shares.json --stage 0 --probe 3.4e5`.

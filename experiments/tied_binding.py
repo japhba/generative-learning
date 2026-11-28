@@ -25,14 +25,16 @@ sm = lambda u, ax=-1: (lambda e: e / e.sum(ax, keepdims=True))(np.exp(u - u.max(
 
 
 class World:
-    def __init__(self, C, q, tied):
-        self.C, self.q, self.B, self.tied = C, q, 3 * C, tied
+    def __init__(self, C, q, tied, m2=1):
+        """m2: productions of the level above. The second check of a pair takes the class of the first plus a shift drawn uniformly from
+        {0, ..., m2 - 1} (m2 = 1: classes equal; m2 = q: independent). Canonical correlation of the two classes falls roughly like 1/sqrt(m2)."""
+        self.C, self.q, self.B, self.tied, self.m2 = C, q, 3 * C, tied, m2
         self.checks = np.arange(self.B).reshape(C, 3)
 
     def teacher(self, rng, n):
         q, C = self.q, self.C
         cls = rng.integers(q, size=(n, C))
-        if self.tied: cls[:, 1::2] = cls[:, 0::2]
+        if self.tied: cls[:, 1::2] = (cls[:, 0::2] + rng.integers(self.m2, size=cls[:, 0::2].shape)) % q
         a = rng.integers(q, size=(n, C))
         b = (a - cls) % q
         c = (-a - b) % q
@@ -45,7 +47,7 @@ class World:
         ok = (x[:, self.checks].sum(2) % self.q == 0).all(1)
         if self.tied:
             cls = (x[:, self.checks[:, 0]] - x[:, self.checks[:, 1]]) % self.q
-            ok &= (cls[:, 1::2] == cls[:, 0::2]).all(1)
+            ok &= ((cls[:, 1::2] - cls[:, 0::2]) % self.q < self.m2).all(1)
         return ok
 
     def checks_ok(self, x):
@@ -70,11 +72,12 @@ class Net:
     def lift(self, P):
         return np.log(P + FLOOR) - np.log(P.mean(1, keepdims=True) + FLOOR)
 
-    def write(self, rng, n):
+    def write(self, rng, n, local=False):
+        """local: practice starts at level 1, its states drawn independently from a uniform prior (level 2 is not used)."""
         w, l1, l2 = self.w, self.lift(self.G1), self.lift(self.G2)
         k2 = rng.integers(self.K2, size=(n, len(self.G2)))
         logit1 = sum(l2[g, k2[:, g]] for g in range(len(self.G2)))                              # [n, G1, K1]
-        k1 = (logit1 + rng.gumbel(size=logit1.shape)).argmax(-1)
+        k1 = (logit1 + rng.gumbel(size=logit1.shape)).argmax(-1) if not local else rng.integers(self.K1, size=(n, len(self.G1)))
         logit0 = sum(l1[g, k1[:, g]] for g in range(len(self.G1)))                              # [n, B, q]
         x = (logit0 + rng.gumbel(size=logit0.shape)).argmax(-1)
         return k2, k1, x
@@ -236,6 +239,13 @@ ARMS = {
     'offline practice after watching':   dict(own=1., sleep=True, verdict=True, offline=True),
     'offline practice, novelty-weighted verdict': dict(own=1., sleep=True, verdict=True, offline=True, novelty=True),
     'practice, novelty-weighted verdict': dict(own=.5, sleep=True, verdict=True, novelty=True),
+    'local practice (level 1 drawn independently)': dict(own=.5, sleep=True, verdict=True, local=True),
+    'local sleep only (level 1 drawn independently)': dict(own=.5, sleep=True, verdict=False, local=True),
+    'local practice, strict credit':     dict(own=.5, sleep=True, verdict=True, local=True, strict=True),
+    'local practice on twin samples':    dict(own=.5, sleep=True, verdict=True, local=True, twin=True),
+    'local practice on equal-validity foreign': dict(own=.5, sleep=True, verdict=True, local=True, foreign=True),
+    'local practice, verdict only':      dict(own=.5, sleep=False, verdict=True, local=True),
+    'local classic wake-sleep':          dict(own=.5, sleep=True, verdict=False, ws=True, local=True),
     'watching + inhibition':             dict(own=0., inhibit=True),
     'watching + inhibition (c 3)':       dict(own=0., inhibit=True, c=3),
     'watching + inhibition (c 300)':     dict(own=0., inhibit=True, c=300),
@@ -253,12 +263,13 @@ def run(job):
     part = job[15] if len(job) > 15 else 'both'             # which level-2 table the stage freezes: 'both', 'G2' (writer) or 'R2' (reader)
     sleep2 = job[16] if len(job) > 16 else True             # own samples move the reader's level 2 (sleep at level 2)
     learned_wiring = job[17] if len(job) > 17 else False   # the verifier finds its checks among all triples of blocks
+    m2 = job[18] if len(job) > 18 else 1                   # productions of the level above (tied world)
     unlocked, t_unlock = pass_on == 0, None
     cfg = dict(ARMS[arm.split(' @ ')[0]])
     if ' @ ' in arm: cfg['own'] = float(arm.split(' @ ')[1])                               # 'practice (sleep + verdict) @ 0.25'
     if cfg.get('offline'): watch = max(watch, n_samples / 4)
     rng = np.random.default_rng([seed, 7])
-    w = World(C, q, world == 'tied')
+    w = World(C, q, world == 'tied', m2)
     X = w.all_strings(); valid = w.valid(X)
     net = Net(np.random.default_rng([seed, 1]), w, K2, a)
     twin = Net(np.random.default_rng([seed, 2]), w, K2, a) if cfg.get('twin') else None
@@ -278,7 +289,7 @@ def run(job):
         for m in [net] + ([twin] if twin is not None else []):
             if own_now:                                                                         # the twin practises on its own samples; the learner gets the twin's
                 src = twin if (twin is not None and m is net) else m
-                k2, k1, x = src.write(rng, batch)
+                k2, k1, x = src.write(rng, batch, local=cfg.get('local', False))
                 if cfg.get('foreign'):                                                          # teacher strings, each replaced by a uniform string
                     v_own = w.valid(x).mean()                                                   # with the probability that keeps validity equal to own samples'
                     xf = w.teacher(rng, batch)
@@ -299,7 +310,7 @@ def run(job):
                 if explain: g2 &= explains(m, k1, x)
                 if cfg.get('sleep'):
                     m.R1 = hebb(m.R1, k1, x, eps)
-                    if sleep2: m.R2 = hebb(m.R2, k2[g2], k1[g2], eR2)
+                    if sleep2 and not cfg.get('local'): m.R2 = hebb(m.R2, k2[g2], k1[g2], eR2)
                 if cfg.get('verdict') and V.any():
                     m.G1 = hebb(m.G1, k1[V], x[V], eps)
                     if cfg.get('verdict2'): m.G2 = hebb(m.G2, k2[V & g2], k1[V & g2], eG2)              # the verdict checks level 1 only
@@ -331,10 +342,10 @@ if __name__ == '__main__':
     ap.add_argument('--out', default='/var/tmp/jbauer/tied_binding/main.json')
     ap.add_argument('--samples', type=float, default=6e5); ap.add_argument('--seeds', type=int, default=8)
     ap.add_argument('--arms', default='|'.join(ARMS)); ap.add_argument('--worlds', default='tied,free')
-    ap.add_argument('--a', type=float, default=.1); ap.add_argument('--eps', type=float, default=.003); ap.add_argument('--watch', type=float, default=0); ap.add_argument('--stage', type=float, default=0); ap.add_argument('--slow2', type=float, default=1.); ap.add_argument('--gate2', type=float, default=0.); ap.add_argument('--pass_on', type=float, default=0.); ap.add_argument('--explain', action='store_true'); ap.add_argument('--part', default='both'); ap.add_argument('--nosleep2', action='store_true'); ap.add_argument('--learned_wiring', action='store_true'); ap.add_argument('--C', type=int, default=2)
+    ap.add_argument('--a', type=float, default=.1); ap.add_argument('--eps', type=float, default=.003); ap.add_argument('--watch', type=float, default=0); ap.add_argument('--stage', type=float, default=0); ap.add_argument('--slow2', type=float, default=1.); ap.add_argument('--gate2', type=float, default=0.); ap.add_argument('--pass_on', type=float, default=0.); ap.add_argument('--explain', action='store_true'); ap.add_argument('--part', default='both'); ap.add_argument('--nosleep2', action='store_true'); ap.add_argument('--learned_wiring', action='store_true'); ap.add_argument('--C', type=int, default=2); ap.add_argument('--q', type=int, default=3); ap.add_argument('--m2', type=int, default=1); ap.add_argument('--K2', type=int, default=0)
     args = ap.parse_args()
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
-    jobs = [(arm, world, s, args.C, 3, 3, args.a, args.eps, args.samples, args.watch, args.stage, args.slow2, args.gate2, args.pass_on, args.explain, args.part, not args.nosleep2, args.learned_wiring) for world in args.worlds.split(',') for arm in args.arms.split('|') for s in range(args.seeds)]
+    jobs = [(arm, world, s, args.C, args.q, args.K2 or args.q, args.a, args.eps, args.samples, args.watch, args.stage, args.slow2, args.gate2, args.pass_on, args.explain, args.part, not args.nosleep2, args.learned_wiring, args.m2) for world in args.worlds.split(',') for arm in args.arms.split('|') for s in range(args.seeds)]
     t0 = time.time()
     with Pool(min(30, len(jobs))) as pool:
         res = pool.map(run, jobs, chunksize=1)

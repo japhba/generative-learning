@@ -54,3 +54,12 @@ All outputs: `/nfs/gatsbystor/jbauer/generative-learning/results/practice_identi
     becomes `--slow2 0.01` (32 seeds, all arms, both worlds; shares 16 seeds): `slow_main.json`, `slow_shares.json`. The figure is drawn from
     these with `--main slow_main.json --shares slow_shares.json --stage 0 --probe 3.4e5`.
 14. Four checks in two tied pairs: `--C 4 --samples 3e6 --slow2 0.01 --seeds 16` (`c4.json`), KL exact on the valid strings.
+
+## Can the delay emerge? (user, 28 Nov ~18:00: "try making the deep-layer delay emerge instead of setting it; whether the RHM's 1/sqrt(m) delay could help")
+15. Productions of the level above: `--m2` (second check's class = first's + shift uniform on {0..m2-1}); canonical correlation computed
+    before the runs (q 5: 1, .81, .54, .25). Every level at one rate (`--slow2 1`, no stage). q 3 m2 2 (16 seeds, 2e6), q 5 m2 1-4 and free
+    (12 seeds, 3e6): `rhm_q3m2.json`, `rhm_q5m*.json`, `rhm_q5free.json`.
+16. Four checks with every level at one rate (`--C 4`, 12 seeds, 3e6): `c4_noslow.json`.
+17. Local practice (own samples for level 1 start at level 1, states drawn uniformly, level 2 not used and not moved by own samples) and its
+    controls (verdict only, strict credit, twin samples, equal-validity foreign, local wake-sleep), q 3 m2 1, every level at one rate, 32
+    seeds: `local_main.json`; four checks, 12 seeds, 3e6: `local_c4.json`. Figure `tied_binding_emerge_plot.py`.

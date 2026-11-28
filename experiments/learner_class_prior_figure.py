@@ -1,0 +1,53 @@
+"""Figure for tex/notes/learner_class_prior.tex: same evidence, different wiring, different prediction.
+
+Cards: u, v ~ N(0, 1), L = sign(u), R = sign(cos(a) u + sin(a) v). Wiring angle a: teacher pi/8, learner Theta pi/4, learner Psi pi/2.
+P(R=+ | L=+) = 1 - a/pi.
+"""
+from pathlib import Path
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+OUT = Path(__file__).resolve().parents[1] / "tex" / "figures" / "learner_class_prior"
+LAWS = [(r"teacher $P_\Omega$", np.pi / 8, "#222222"), (r"learner $P_\Theta$", np.pi / 4, "#257de0"), (r"learner $P_\Psi$", np.pi / 2, "#f47230")]
+pred = lambda a: 1 - a / np.pi
+loss = lambda q, p: -(p * np.log(q) + (1 - p) * np.log(1 - q))  # expected log loss of predicting q when R=+ has probability p
+
+fig, (ax, bx) = plt.subplots(1, 2, figsize=(10, 4.4))
+
+# (a) posterior over (u, v) after L=+, and where each wiring puts R=+
+g = np.linspace(-3, 3, 401); U, V = np.meshgrid(g, g)
+dens = np.where(U > 0, np.exp(-(U**2 + V**2) / 2), np.nan)
+ax.imshow(dens, extent=(-3, 3, -3, 3), origin="lower", cmap="Greys", vmin=0, vmax=1.6, alpha=0.9)
+for name, a, c in LAWS:
+    d = np.array([np.sin(a), -np.cos(a)])  # boundary ray R=0 inside u>0; R=+ lies counterclockwise of it
+    ax.plot([0, 3.2 * d[0]], [0, 3.2 * d[1]], color=c, lw=2, label=name)
+    th = np.linspace(a - np.pi / 2, np.pi / 2, 100); r = 0.55 + 0.3 * LAWS.index((name, a, c))
+    ax.plot(r * np.cos(th), r * np.sin(th), color=c, lw=1.5)
+ax.axvline(0, color="0.4", lw=1, ls="--")
+ax.text(1.6, 2.5, r"posterior after $L=+$", ha="center")
+ax.text(-1.6, -2.5, "ruled out", ha="center", color="0.4")
+ax.set(xlim=(-3, 3), ylim=(-3, 3), xlabel="$u$", ylabel="$v$", aspect="equal", title="(a) same posterior, different wiring")
+ax.legend(loc="center left", title="lines: $R=0$\narcs: $R=+$")
+
+# (b) expected log loss of a prediction q under the teacher and under the learner's own law
+q = np.linspace(0.35, 0.95, 400); pT, pO = pred(np.pi / 4), pred(np.pi / 8)
+bx.plot(q, loss(q, pO), color="#222222", lw=2, label=r"loss under the teacher $P_\Omega$")
+bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"loss under the learner's own $P_\Theta$")
+q0 = 0.6
+bx.plot(q0, loss(q0, pT), "o", color="#257de0", mfc="white", ms=8, mew=2, zorder=3)
+bx.annotate("", xy=(pT, loss(pT, pT) + 0.01), xytext=(q0 + 0.01, loss(q0 + 0.01, pT) + 0.01), arrowprops=dict(arrowstyle="->", color="0.2", lw=1.5, connectionstyle="arc3,rad=-0.15"))
+bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, "practice:\ncomputation", ha="center", va="bottom", color="0.2")
+yb = loss(pO, pO) - 0.04
+bx.annotate("", xy=(pO, yb), xytext=(pT, yb), arrowprops=dict(arrowstyle="<->", color="0.2", lw=1.5))
+bx.text(0.5 * (pT + pO), yb - 0.015, "prior:\nno free lunch", ha="center", va="top", color="0.2")
+for name, a, c in LAWS:
+    bx.plot(pred(a), loss(pred(a), pO), "o", color=c, ms=8, mec="white", mew=1.5, zorder=3)
+bx.set(xlabel=r"predicted $P(R=+\mid L=+)$", ylabel="expected log loss (nats)", title="(b) what practice can and cannot buy")
+bx.legend(loc="upper right"); bx.set_ylim(0.2, None)
+for s in ("top", "right"): bx.spines[s].set_visible(False)
+
+fig.tight_layout()
+for ext in ("svg", "png"): fig.savefig(OUT.with_suffix(f".{ext}"), dpi=200, facecolor="white")
+print(OUT.with_suffix(".png"))

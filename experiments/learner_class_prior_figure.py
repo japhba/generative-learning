@@ -1,7 +1,7 @@
-"""Figure for tex/notes/learner_class_prior.tex: same evidence, different wiring, different prediction.
+"""Figure for tex/notes/learner_class_prior.tex: same evidence, different weights, different prediction.
 
-Cards: u, v ~ N(0, 1), L = sign(u), R = sign(cos(a) u + sin(a) v). Wiring angle a: teacher (star) pi/8, learner Theta pi/4, learner Psi pi/2.
-P(R=+ | L=+) = 1 - a/pi.
+Cards: latents z = (z1, z2) ~ N(0, I) per card, weights w = (cos a, sin a) shared; L = sign(z1), R = sign(w . z).
+Weight angle a: teacher (star) pi/8, learner Theta pi/4, learner Psi pi/2. p(R=+ | L=+) = 1 - a/pi.
 """
 from pathlib import Path
 import numpy as np
@@ -16,19 +16,19 @@ loss = lambda q, p: -(p * np.log(q) + (1 - p) * np.log(1 - q))  # expected log l
 
 fig, (ax, bx) = plt.subplots(1, 2, figsize=(10, 4.4))
 
-# (a) posterior over (u, v) after L=+, and where each wiring puts R=+
+# (a) posterior over the latents (z1, z2) after L=+, and where each weight vector puts R=+
 g = np.linspace(-3, 3, 401); U, V = np.meshgrid(g, g)
 dens = np.where(U > 0, np.exp(-(U**2 + V**2) / 2), np.nan)
 ax.imshow(dens, extent=(-3, 3, -3, 3), origin="lower", cmap="Greys", vmin=0, vmax=1.6, alpha=0.9)
 for name, a, c in LAWS:
-    d = np.array([np.sin(a), -np.cos(a)])  # boundary ray R=0 inside u>0; R=+ lies counterclockwise of it
+    d = np.array([np.sin(a), -np.cos(a)])  # boundary ray R=0 inside z1>0; R=+ lies counterclockwise of it
     ax.plot([0, 3.2 * d[0]], [0, 3.2 * d[1]], color=c, lw=2, label=name)
     th = np.linspace(a - np.pi / 2, np.pi / 2, 100); r = 0.55 + 0.3 * LAWS.index((name, a, c))
     ax.plot(r * np.cos(th), r * np.sin(th), color=c, lw=1.5)
 ax.axvline(0, color="0.4", lw=1, ls="--")
 ax.text(1.6, 2.5, r"posterior after $L=+$", ha="center")
 ax.text(-1.6, -2.5, "ruled out", ha="center", color="0.4")
-ax.set(xlim=(-3, 3), ylim=(-3, 3), xlabel="$u$", ylabel="$v$", aspect="equal", title="(a) same posterior, different wiring")
+ax.set(xlim=(-3, 3), ylim=(-3, 3), xlabel="$z_1$", ylabel="$z_2$", aspect="equal", title="(a) same latent posterior, different weights")
 ax.legend(loc="center left", title="lines: $R=0$\narcs: $R=+$")
 
 # (b) expected log loss of a prediction q under the teacher and under the learner's own law
@@ -36,10 +36,10 @@ q = np.linspace(0.35, 0.95, 400); pT, pS = pred(np.pi / 4), pred(np.pi / 8)
 bx.plot(q, loss(q, pS), color="#222222", lw=2, label=r"$\mathbb{E}_{p_{{\star}}}[-\log q(R\mid L=+)]$")
 bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"$\mathbb{E}_{p_\Theta}[-\log q(R\mid L=+)]$")
 sig = lambda b: 1 / (1 + np.exp(-b)); logit = lambda q: np.log(q / (1 - q))
-q0 = sig(0.5)  # bounded learner: recognition weight r = 1/2, q(R=+|L) = sigma(r L)
+q0 = sig(0.5)  # bounded learner: reader weight w_r = 1/2, q(R=+|L) = sigma(w_r L)
 bx.plot(q0, loss(q0, pT), "o", color="#257de0", mfc="white", ms=8, mew=2, zorder=3)
 bx.annotate("", xy=(pT, loss(pT, pT) + 0.01), xytext=(q0 + 0.01, loss(q0 + 0.01, pT) + 0.01), arrowprops=dict(arrowstyle="->", color="0.2", lw=1.5, connectionstyle="arc3,rad=-0.15"))
-bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, r"practice: $\Delta r$", ha="center", va="bottom", color="0.2")
+bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, r"practice: $\Delta w_{\mathrm{r}}$", ha="center", va="bottom", color="0.2")
 yb = loss(pS, pS) - 0.04
 bx.annotate("", xy=(pS, yb), xytext=(pT, yb), arrowprops=dict(arrowstyle="<->", color="0.2", lw=1.5))
 bx.text(0.5 * (pT + pS), yb - 0.015, "prior:\nno free lunch", ha="center", va="top", color="0.2")
@@ -47,9 +47,9 @@ for name, a, c in LAWS:
     bx.plot(pred(a), loss(pred(a), pS), "o", color=c, ms=8, mec="white", mew=1.5, zorder=3)
 bx.set(xlabel=r"prediction $q(R=+\mid L=+)$", ylabel="expected log loss (nats)", title="(b) what practice can and cannot buy")
 bx.legend(loc="upper right"); bx.set_ylim(0.2, None)
-top = bx.secondary_xaxis("top", functions=(logit, sig))  # the weight that carries the prediction, q = sigma(r) at L=+
+top = bx.secondary_xaxis("top", functions=(logit, sig))  # the weight that carries the prediction, q = sigma(w_r) at L=+
 top.set_xticks([-0.5, 0, 0.5, np.log(3), np.log(7)], ["$-0.5$", "$0$", "$0.5$", r"$\ln 3$", r"$\ln 7$"])
-top.set_xlabel(r"recognition weight $r$, with $q(R=+\mid L)=\sigma(rL)$")
+top.set_xlabel(r"reader weight $w_{\mathrm{r}}$, with $q(R=+\mid L)=\sigma(w_{\mathrm{r}}L)$")
 for s in ("top", "right"): bx.spines[s].set_visible(False)
 
 fig.tight_layout()

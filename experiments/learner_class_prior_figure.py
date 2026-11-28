@@ -1,6 +1,6 @@
 """Figure for tex/notes/learner_class_prior.tex: same evidence, different weights, different prediction.
 
-Cards: latents z = (z1, z2) ~ N(0, I) per card, weights w = (cos a, sin a) shared; x_L = sign(z1), x_R = sign(w . z).
+Cards: latents z = (z1, z2) ~ N(0, I) per card, generation weights w_G = (cos a, sin a) shared; x_L = sign(z1), x_R = sign(w_G . z).
 Weight angle a: teacher (star) pi/8, learner Theta pi/4, learner Psi pi/2. p(x_R=+ | x_L=+) = 1 - a/pi.
 """
 from pathlib import Path
@@ -36,10 +36,10 @@ q = np.linspace(0.35, 0.95, 400); pT, pS = pred(np.pi / 4), pred(np.pi / 8)
 bx.plot(q, loss(q, pS), color="#222222", lw=2, label=r"$\mathbb{E}_{p_{{\star}}}[-\log q(x_R\mid x_L=+)]$")
 bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"$\mathbb{E}_{p_\Theta}[-\log q(x_R\mid x_L=+)]$")
 sig = lambda b: 1 / (1 + np.exp(-b)); logit = lambda q: np.log(q / (1 - q))
-q0 = sig(0.5)  # bounded learner: reader weight w_r = 1/2, q(x_R=+|x_L) = sigma(w_r x_L)
+q0 = sig(0.5)  # bounded learner: recognition weight w_R = 1/2, q(x_R=+|x_L) = sigma(w_R x_L)
 bx.plot(q0, loss(q0, pT), "o", color="#257de0", mfc="white", ms=8, mew=2, zorder=3)
 bx.annotate("", xy=(pT, loss(pT, pT) + 0.01), xytext=(q0 + 0.01, loss(q0 + 0.01, pT) + 0.01), arrowprops=dict(arrowstyle="->", color="0.2", lw=1.5, connectionstyle="arc3,rad=-0.15"))
-bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, r"practice: $\Delta w_{\mathrm{r}}$", ha="center", va="bottom", color="0.2")
+bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, r"practice: $\Delta w_R$", ha="center", va="bottom", color="0.2")
 yb = loss(pS, pS) - 0.04
 bx.annotate("", xy=(pS, yb), xytext=(pT, yb), arrowprops=dict(arrowstyle="<->", color="0.2", lw=1.5))
 bx.text(0.5 * (pT + pS), yb - 0.015, "prior:\nno free lunch", ha="center", va="top", color="0.2")
@@ -47,9 +47,9 @@ for name, a, c in LAWS:
     bx.plot(pred(a), loss(pred(a), pS), "o", color=c, ms=8, mec="white", mew=1.5, zorder=3)
 bx.set(xlabel=r"prediction $q(x_R=+\mid x_L=+)$", ylabel="expected log loss (nats)", title="(b) what practice can and cannot buy")
 bx.legend(loc="upper right"); bx.set_ylim(0.2, None)
-top = bx.secondary_xaxis("top", functions=(logit, sig))  # the weight that carries the prediction, q = sigma(w_r) at x_L=+
+top = bx.secondary_xaxis("top", functions=(logit, sig))  # the weight that carries the prediction, q = sigma(w_R) at x_L=+
 top.set_xticks([-0.5, 0, 0.5, np.log(3), np.log(7)], ["$-0.5$", "$0$", "$0.5$", r"$\ln 3$", r"$\ln 7$"])
-top.set_xlabel(r"reader weight $w_{\mathrm{r}}$, with $q(x_R=+\mid x_L)=\sigma(w_{\mathrm{r}}x_L)$")
+top.set_xlabel(r"recognition weight $w_R$, with $q(x_R=+\mid x_L)=\sigma(w_R x_L)$")
 for s in ("top", "right"): bx.spines[s].set_visible(False)
 
 fig.tight_layout()

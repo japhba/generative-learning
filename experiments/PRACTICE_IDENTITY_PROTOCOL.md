@@ -53,3 +53,4 @@ All outputs: `/nfs/gatsbystor/jbauer/generative-learning/results/practice_identi
 13. Rate separation instead of a schedule (16:20-16:45): `--slow2 0.03` and `0.01`, no stage, 16 seeds, tied world; then the main configuration
     becomes `--slow2 0.01` (32 seeds, all arms, both worlds; shares 16 seeds): `slow_main.json`, `slow_shares.json`. The figure is drawn from
     these with `--main slow_main.json --shares slow_shares.json --stage 0 --probe 3.4e5`.
+14. Four checks in two tied pairs: `--C 4 --samples 3e6 --slow2 0.01 --seeds 16` (`c4.json`), KL exact on the valid strings.

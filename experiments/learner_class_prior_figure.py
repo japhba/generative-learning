@@ -26,7 +26,7 @@ for name, a, c in LAWS:
     th = np.linspace(a - np.pi / 2, np.pi / 2, 100); r = 0.55 + 0.3 * LAWS.index((name, a, c))
     ax.plot(r * np.cos(th), r * np.sin(th), color=c, lw=1.5)
 ax.axvline(0, color="0.4", lw=1, ls="--")
-ax.text(1.45, 2.5, r"posterior after $x_L=+$", ha="center")
+ax.text(1.53, 2.5, r"posterior after $x_L=+$", ha="center")
 ax.text(-1.6, -2.5, "ruled out", ha="center", color="0.4")
 ax.set(xlim=(-3, 3), ylim=(-3, 3), xlabel="$z_1$", ylabel="$z_2$", aspect="equal", title="(a) same latent posterior, different weights")
 ax.legend(loc="center left", title="lines: $x_R=0$\narcs: $x_R=+$")

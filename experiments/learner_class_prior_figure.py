@@ -35,10 +35,11 @@ ax.legend(loc="center left", title="lines: $R=0$\narcs: $R=+$")
 q = np.linspace(0.35, 0.95, 400); pT, pS = pred(np.pi / 4), pred(np.pi / 8)
 bx.plot(q, loss(q, pS), color="#222222", lw=2, label=r"$\mathbb{E}_{p_{{\star}}}[-\log q(R\mid L=+)]$")
 bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"$\mathbb{E}_{p_\Theta}[-\log q(R\mid L=+)]$")
-q0 = 0.6
+sig = lambda b: 1 / (1 + np.exp(-b)); logit = lambda q: np.log(q / (1 - q))
+q0 = sig(0.5)  # bounded learner: readout weight b = 1/2
 bx.plot(q0, loss(q0, pT), "o", color="#257de0", mfc="white", ms=8, mew=2, zorder=3)
 bx.annotate("", xy=(pT, loss(pT, pT) + 0.01), xytext=(q0 + 0.01, loss(q0 + 0.01, pT) + 0.01), arrowprops=dict(arrowstyle="->", color="0.2", lw=1.5, connectionstyle="arc3,rad=-0.15"))
-bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, "practice:\ncomputation", ha="center", va="bottom", color="0.2")
+bx.text(0.5 * (q0 + pT), loss(q0, pT) + 0.04, r"practice: $\Delta b$", ha="center", va="bottom", color="0.2")
 yb = loss(pS, pS) - 0.04
 bx.annotate("", xy=(pS, yb), xytext=(pT, yb), arrowprops=dict(arrowstyle="<->", color="0.2", lw=1.5))
 bx.text(0.5 * (pT + pS), yb - 0.015, "prior:\nno free lunch", ha="center", va="top", color="0.2")
@@ -46,6 +47,9 @@ for name, a, c in LAWS:
     bx.plot(pred(a), loss(pred(a), pS), "o", color=c, ms=8, mec="white", mew=1.5, zorder=3)
 bx.set(xlabel=r"prediction $q(R=+\mid L=+)$", ylabel="expected log loss (nats)", title="(b) what practice can and cannot buy")
 bx.legend(loc="upper right"); bx.set_ylim(0.2, None)
+top = bx.secondary_xaxis("top", functions=(logit, sig))  # the weight that carries the prediction, q = sigma(b)
+top.set_xticks([-0.5, 0, 0.5, np.log(3), np.log(7)], ["$-0.5$", "$0$", "$0.5$", r"$\ln 3$", r"$\ln 7$"])
+top.set_xlabel(r"readout weight $b$, with $q=\sigma(b)$")
 for s in ("top", "right"): bx.spines[s].set_visible(False)
 
 fig.tight_layout()

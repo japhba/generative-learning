@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 OUT = Path(__file__).resolve().parents[1] / "tex" / "figures" / "learner_class_prior"
-LAWS = [(r"teacher $p_\star$", np.pi / 8, "#222222"), (r"learner $p_\Theta$", np.pi / 4, "#257de0"), (r"learner $p_\Psi$", np.pi / 2, "#f47230")]
+LAWS = [(r"$p_{{\star}}$: $\alpha_{{\star}}=\pi/8$", np.pi / 8, "#222222"), (r"$p_\Theta$: $\alpha_\Theta=\pi/4$", np.pi / 4, "#257de0"), (r"$p_\Psi$: $\alpha_\Psi=\pi/2$", np.pi / 2, "#f47230")]
 pred = lambda a: 1 - a / np.pi
 loss = lambda q, p: -(p * np.log(q) + (1 - p) * np.log(1 - q))  # expected log loss of predicting q when R=+ has probability p
 
@@ -33,8 +33,8 @@ ax.legend(loc="center left", title="lines: $R=0$\narcs: $R=+$")
 
 # (b) expected log loss of a prediction q under the teacher and under the learner's own law
 q = np.linspace(0.35, 0.95, 400); pT, pS = pred(np.pi / 4), pred(np.pi / 8)
-bx.plot(q, loss(q, pS), color="#222222", lw=2, label=r"loss under the teacher $p_\star$")
-bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"loss under the learner's own $p_\Theta$")
+bx.plot(q, loss(q, pS), color="#222222", lw=2, label=r"$\mathbb{E}_{p_{{\star}}}[-\log q(R\mid L=+)]$")
+bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"$\mathbb{E}_{p_\Theta}[-\log q(R\mid L=+)]$")
 q0 = 0.6
 bx.plot(q0, loss(q0, pT), "o", color="#257de0", mfc="white", ms=8, mew=2, zorder=3)
 bx.annotate("", xy=(pT, loss(pT, pT) + 0.01), xytext=(q0 + 0.01, loss(q0 + 0.01, pT) + 0.01), arrowprops=dict(arrowstyle="->", color="0.2", lw=1.5, connectionstyle="arc3,rad=-0.15"))
@@ -44,7 +44,7 @@ bx.annotate("", xy=(pS, yb), xytext=(pT, yb), arrowprops=dict(arrowstyle="<->", 
 bx.text(0.5 * (pT + pS), yb - 0.015, "prior:\nno free lunch", ha="center", va="top", color="0.2")
 for name, a, c in LAWS:
     bx.plot(pred(a), loss(pred(a), pS), "o", color=c, ms=8, mec="white", mew=1.5, zorder=3)
-bx.set(xlabel=r"predicted $p(R=+\mid L=+)$", ylabel="expected log loss (nats)", title="(b) what practice can and cannot buy")
+bx.set(xlabel=r"prediction $q(R=+\mid L=+)$", ylabel="expected log loss (nats)", title="(b) what practice can and cannot buy")
 bx.legend(loc="upper right"); bx.set_ylim(0.2, None)
 for s in ("top", "right"): bx.spines[s].set_visible(False)
 

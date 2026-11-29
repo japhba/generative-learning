@@ -168,8 +168,10 @@ def study(seed, n, names, marks, watch=6):
     truth = [Reference.build(p, RULE.concentration) for p in laws(BASES, *target)]
     fork = [setup(rng, n, RULE) for _ in range(2)]
     hist, flags, observed = [], [], []
+    watch_marks = np.arange(watch+1) if watch <= 32 else np.unique([0, watch, *(2**k for k in range(watch.bit_length()) if 2**k <= watch)])
     for t in range(watch+1):
-        hist.append([assess(net, target, truth, truth) for net in fork])
+        if t in watch_marks:
+            hist.append([assess(net, target, truth, truth) for net in fork])
         if t < watch:
             deep = rng.random(n) < PROB
             w = draw(*target, rng.random((10, n)), deep)
@@ -250,7 +252,7 @@ def study(seed, n, names, marks, watch=6):
                         np.testing.assert_array_equal(getattr(net, a)[seen], getattr(fork[i], a)[seen])
     return {**{k: np.array(v) for k, v in curves.items()}, "source": np.array(source), "words": words,
             "flags": flags, "target": np.array(target), "oracle": oracle, "direct": readout,
-            "watching": np.array(hist), "marks": marks, "metrics": (*METRICS, "projected_kl")}
+            "watching": np.array(hist), "watch_marks": watch_marks, "marks": marks, "metrics": (*METRICS, "projected_kl")}
 
 
 def budget(seed, n):
@@ -273,6 +275,38 @@ def budget(seed, n):
                 update(net, *word[:3], RULE, deep=flags[t], cover=2)
             values[i, j] = combined([kl(a, b) for a, b in zip(truth, law_of(net))], PROB)
     return dict(totals=totals, fractions=fractions, grid=values)
+
+
+def compare_classic(seed, n):
+    """Powered population-only replication at the already tested long Watching fork."""
+    rng = np.random.default_rng(seed)
+    target = targets(rng, n)
+    truth = laws(VISIBLE, *target)
+    fork = [setup(rng, n, RULE) for _ in range(2)]
+    for _ in range(256):
+        deep = rng.random(n) < PROB
+        word = draw(*target, rng.random((10, n)), deep)
+        for net in fork:
+            update(net, *word[:3], RULE, deep=deep, cover=2)
+    nets = {k: [net.copy() for net in fork] for k in ("own", "teacher", "classic_open")}
+    curves = {k: [] for k in nets}
+    marks = (0, 128, 512, 768, 1024)
+    for t in range(max(marks)+1):
+        if t in marks:
+            for k, pair in nets.items():
+                curves[k].append([combined([kl(a,b) for a,b in zip(truth, law_of(net))], PROB) for net in pair])
+        if t < max(marks):
+            deep = rng.random(n) < PROB
+            noise = rng.random((2, 10, n))
+            for i, eps in enumerate(noise):
+                teacher = draw(*target, eps, deep)
+                net = nets["own"][i]
+                update(net, *draw(*net.phases(), eps, deep)[:3], RULE, deep=deep, cover=2)
+                update(nets["teacher"][i], *teacher[:3], RULE, deep=deep, cover=2)
+                net = nets["classic_open"][i]
+                wake = t % 2 == 0
+                classic(net, teacher if wake else draw(*net.phases(), eps, deep), deep, wake, True)
+    return {**{k: np.array(v) for k, v in curves.items()}, "marks": marks}
 
 
 def audit():
@@ -311,7 +345,7 @@ def audit():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=("audit", "budget", "study"))
+    parser.add_argument("suite", choices=("audit", "budget", "study", "classic"))
     parser.add_argument("--out", type=Path)
     parser.add_argument("--seed", type=int, default=291941)
     parser.add_argument("--worlds", type=int, default=384)
@@ -324,7 +358,12 @@ if __name__ == "__main__":
     else:
         if args.out is None:
             parser.error("supply --out for study results")
-        if args.suite == "budget":
+        if args.suite == "classic":
+            parts = [compare_classic(np.random.SeedSequence([args.seed, off]).generate_state(1)[0], min(64, args.worlds-off))
+                     for off in tqdm(range(0, args.worlds, 64), desc="normalized wake")]
+            result = {k: (parts[0][k] if k=="marks" else np.concatenate([p[k] for p in parts], axis=2))
+                      for k in parts[0]}
+        elif args.suite == "budget":
             result = budget(args.seed, args.worlds)
         else:
             parts = [study(np.random.SeedSequence([args.seed, off]).generate_state(1)[0],
@@ -333,7 +372,7 @@ if __name__ == "__main__":
             result = {}
             for k in parts[0]:
                 vals = [p[k] for p in parts]
-                if k in ("marks", "metrics") or (k == "source" and not vals[0].size):
+                if k in ("marks", "watch_marks", "metrics") or (k == "source" and not vals[0].size):
                     result[k] = vals[0]
                 else:
                     axis = 0 if k in ("oracle", "direct", "flags") else 1 if k in ("words", "target") else 2

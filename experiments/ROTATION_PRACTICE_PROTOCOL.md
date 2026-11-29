@@ -26,6 +26,10 @@ Use 512 new worlds, seed 291921, two starts, six watched words and 512 subsequen
 
 Without pilot tuning, use the same one-quarter deep route, six watched words, 512 additional words, angular rate 1.2 and soft prior on the upper rotation. Split the existing sensory noise between its two lifts with probability (1+.96 cos(angle))/2 for each representative. Draw 384 new worlds, seed 291941, each with two starts. Repeat the primary four comparisons, bounded-quality source, freezing of all watched routes, ordinary and normalized wake–sleep, and removal of the shared intermediate state while keeping the identical reader and visible teacher. Predict fresh teacher will beat Own with the flat writer and that the difference will also reverse on the projected task. Treat either failure explicitly. Use 291942 for the allocation grid.
 
+18:42 GMT. The final shared-orientation model passed those tests, and normalized classic wake won at the six-word fork. Test a longer Watching phase on this same model for the stronger classic comparison. In 256 new worlds (291943) use 256 watched words and 1,024 more trials, with 512 and 768 as intermediate measurements. Keep the original fork result whatever the outcome. The supplementary comparison targets population KL; the primary Bayesian and invariant-reconstruction comparisons remain the six-word experiment.
+
+18:45 GMT. The longer-fork comparison gave a .0066-nat difference in favor of Own with a paired 95% interval from −.0035 to .0170. Repeat the same sample counts and frozen protocol on 2,048 independent new worlds (291944), targeting that single population-KL contrast at 1,024 continuation trials. Report the independent replication by itself. A 64-world chunk keeps its exact visible-law enumeration small. This run omits Bayesian evaluation.
+
 ## Reproduction
 
 Use the project environment on local disk. From the repository root the following commands reproduce the saved study files and figure. Each batch takes seconds to minutes on one CPU core. The common-random-number depth schedules are IID within worlds. Replicating exact streams requires the registered chunk size of 32. Study arrays are indexed by checkpoint, start, teacher world, and metric. In variable-depth studies a route axis immediately precedes the metric axis, ordered short then long. Population metrics marginalize that axis with probabilities .75 and .25. The source arrays record the two donor KLs as assigned to recipients (Own and the bounded mixture) and the twin proportion on each trial. Only the evaluator, the experimental source constructor and classic sleep access quantities unavailable to the ordinary learner.
@@ -53,6 +57,8 @@ mkdir -p "$out"
 "$py" experiments/rotation_depth.py flat --seed 291937 --worlds 256 --out "$out/depth_flat.npz"
 "$py" experiments/rotation_cover.py study --out "$out/cover.npz"
 "$py" experiments/rotation_cover.py budget --seed 291942 --worlds 384 --out "$out/cover_budget.npz"
+"$py" experiments/rotation_cover.py study --seed 291943 --worlds 256 --watch 256 --marks 0 128 512 768 1024 --arms own teacher twin classic classic_open --out "$out/cover_long.npz"
+"$py" experiments/rotation_cover.py classic --seed 291944 --worlds 2048 --out "$out/cover_classic.npz"
 "$py" experiments/rotation_review.py "$out" --figure tex/figures/rotation_practice
 ~~~
 

@@ -125,9 +125,9 @@ def figure(main, budget, dest):
     ax.legend()
     ax = axes[1, 1]
     z = budget["grid"].mean(-1).T
-    im = ax.pcolormesh(np.arange(z.shape[1]), np.arange(z.shape[0]), z, shading="nearest", norm="log", cmap="viridis_r")
-    ax.set_xticks(np.arange(z.shape[1])[::2], budget["totals"][::2])
-    ax.set_yticks(np.arange(z.shape[0])[::2], budget["fractions"][::2])
+    im = ax.pcolormesh(np.log2(budget["totals"]), budget["fractions"], z, shading="nearest", norm="log", cmap="viridis_r")
+    ax.set_xticks(np.log2(budget["totals"][::2]), budget["totals"][::2])
+    ax.set_yticks([0, .25, .5, .75, 1])
     ax.set(xlabel="Total strings", ylabel="Fraction spent on Own")
     fig.colorbar(im, ax=ax, label="Population KL (nats)")
     ax = axes[1, 2]
@@ -152,9 +152,18 @@ if __name__ == "__main__":
     with load(a.location, "cover") as main, load(a.location, "cover_budget") as budget:
         audit_saved(main)
         report(main, 512)
+        t = list(main["marks"]).index(512)
+        for name in ("own", "teacher", "flat_own", "flat_teacher"):
+            scores = averaged(main, name)[t].mean((0, 1))
+            print("full and projected KL", name, scores[[0, -1]])
+        print("100-string allocation grid", budget["fractions"], budget["grid"][list(budget["totals"]).index(100)].mean(-1))
         if a.figure:
             figure(main, budget, a.figure)
     for name, mark in (("depth", 512), ("confirmation", 128), ("diffuse", 1024), ("calibrated", 1024)):
         with load(a.location, name) as data:
             print(name)
             report(data, mark)
+    with load(a.location, "cover_classic") as data:
+        own, baseline = data["own"][-1], data["classic_open"][-1]
+        print("Independent normalized-wake replication", own.mean(), baseline.mean(),
+              interval((baseline-own).mean(0)))

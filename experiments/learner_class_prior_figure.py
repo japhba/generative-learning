@@ -1,7 +1,7 @@
 """Figure for tex/notes/learner_class_prior.tex: same evidence, different weights, different prediction.
 
 Cards: latents z = (z1, z2) ~ N(0, I) per card, generation weights w_G = (cos a, sin a) shared; x_L = sign(z1), x_R = sign(w_G . z).
-Weight angle a: teacher (star) pi/8, learner Theta pi/4, learner Psi pi/2. p(x_R=+ | x_L=+) = 1 - a/pi.
+Weight angle a: teacher (star) pi/8, learner NN pi/4, learner Psi pi/2. p(x_R=+ | x_L=+) = 1 - a/pi.
 """
 from pathlib import Path
 import numpy as np
@@ -10,7 +10,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 OUT = Path(__file__).resolve().parents[1] / "tex" / "figures" / "learner_class_prior"
-LAWS = [(r"$p_{{\star}}$: $\alpha_{{\star}}=\pi/8$", np.pi / 8, "#222222"), (r"$p_\Theta$: $\alpha_\Theta=\pi/4$", np.pi / 4, "#257de0"), (r"$p_\Psi$: $\alpha_\Psi=\pi/2$", np.pi / 2, "#f47230")]
+LAWS = [(r"$p_{{\star}}$: $\alpha_{{\star}}=\pi/8$", np.pi / 8, "#222222"), (r"$p_\mathrm{NN}$: $\alpha_\mathrm{NN}=\pi/4$", np.pi / 4, "#257de0"), (r"$p_\Psi$: $\alpha_\Psi=\pi/2$", np.pi / 2, "#f47230")]
 pred = lambda a: 1 - a / np.pi
 loss = lambda q, p: -(p * np.log(q) + (1 - p) * np.log(1 - q))  # expected log loss of predicting q when x_R=+ has probability p
 
@@ -34,7 +34,7 @@ ax.legend(loc="center left", title="lines: $x_R=0$\narcs: $x_R=+$")
 # (b) expected log loss of a prediction q under the teacher and under the learner's own law
 q = np.linspace(0.35, 0.95, 400); pT, pS = pred(np.pi / 4), pred(np.pi / 8)
 bx.plot(q, loss(q, pS), color="#222222", lw=2, label=r"$\mathbb{E}_{p_{{\star}}}[-\log q(x_R\mid x_L=+)]$")
-bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"$\mathbb{E}_{p_\Theta}[-\log q(x_R\mid x_L=+)]$")
+bx.plot(q, loss(q, pT), color="#257de0", lw=2, label=r"$\mathbb{E}_{p_\mathrm{NN}}[-\log q(x_R\mid x_L=+)]$")
 sig = lambda b: 1 / (1 + np.exp(-b)); logit = lambda q: np.log(q / (1 - q))
 q0 = sig(0.5)  # bounded learner: recognition weight w_R = 1/2, q(x_R=+|x_L) = sigma(w_R x_L)
 bx.plot(q0, loss(q0, pT), "o", color="#257de0", mfc="white", ms=8, mew=2, zorder=3)

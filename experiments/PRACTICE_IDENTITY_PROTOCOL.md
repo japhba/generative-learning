@@ -63,3 +63,32 @@ All outputs: `/nfs/gatsbystor/jbauer/generative-learning/results/practice_identi
 17. Local practice (own samples for level 1 start at level 1, states drawn uniformly, level 2 not used and not moved by own samples) and its
     controls (verdict only, strict credit, twin samples, equal-validity foreign, local wake-sleep), q 3 m2 1, every level at one rate, 32
     seeds: `local_main.json`; four checks, 12 seeds, 3e6: `local_c4.json`. Figure `tied_binding_emerge_plot.py`.
+
+## Three levels (user, 28 Nov ~23:15: "could you explore the third level case, please?")
+Code `tied_binding3.py` (depth general: C = 2^(L-1) checks, a binary tree of levels above them; same rules as `tied_binding.py`), summary
+`tied_binding3_summary.py`. Outputs: `/nfs/gatsbystor/jbauer/generative-learning/results/practice_identity/three_levels/`. Runs on gpu_lowp CPU
+nodes (64 processes per job).
+18. Checks (23:25-23:45): L = 2 reproduces `tied_binding.py` in distribution (same initial weights per seed; q 3 m 1, level 2 at 0.01, 32 seeds:
+    practice 24/32 vs 28/32, sleep only 19/32 vs 14/32, both within binomial noise; `/var/tmp/jbauer/tied_binding3/eq_*.json`); exact-posterior
+    sampler checked against enumeration; teacher probabilities sum to 1, teacher class frequencies match.
+19. q 4 calibration, two levels (12 seeds, 3e6, `calib_q4L2.json`): level 1 alone is unreliable at q 4 (free world: ideal reader 5/12, local
+    practice 3/12, most runs stuck at binding 0.6-0.8), so three levels at q 4 (`pilot_q4L3.json`, 8 seeds, 2e6) fail for every arm. Main
+    three-level runs therefore at q 3, where ties are either equal classes (one production, correlation 1; a third level is then not needed,
+    the world collapses onto one deep variable) or two productions (correlation 0.5).
+20. Main (23:35-23:50): L 3, q 3, copy tree, worlds m = (m2, m3) in {(1,1), (1,2), (2,1), (2,2), (1,3), (3,3)}, every level at one rate,
+    16 seeds, 3e6, 14 arms (`q3L3_*.json`); reference with levels 2 and 3 at 0.01 (`q3L3_slow.json`).
+21. Diagnosis of level 2 (23:50, 3 seeds per arm, in the scratchpad): under local practice both level-2 groups read the same pair (or one reads a
+    pair and the other a mixture); level 1 bound. Motivates level-2 judges (one unit per pair of checks, wiring given, counting six-block
+    patterns of teacher strings; the level-2 writer learns from own samples that pass both judges) and lateral inhibition between the two
+    level-2 reader groups (as at level 1 before, c 30): `judges_*.json` (23:54-).
+22. Judges and inhibition (23:54-00:15, `judges_*.json`): level-2 judges do not make the two level-2 groups take the two pairs (two independent
+    tied pairs: 0-1 of 16); inhibition at level 2 neither.
+23. Timing (00:15-00:30): levels 2 and 3 frozen until 1e6 (`--stage 1e6`, `stage_*.json`) and levels 2 and 3 at 0.1 (`slow01_local.json`).
+    Freezing rescues full-stack practice in the free world (13/16) and level-1 binding with two tied pairs (15/16), but level 2 still does
+    not separate the pairs (0/16 under local practice): not a matter of timing. Own share 3/4 and 7/8 for local practice (`share.json`):
+    the all-equal world still traps level 1.
+24. Level 2 alone, level 1 given (00:30-00:50, local, `level2_duplication.py`, 48 seeds, 4e5 / 8e5 samples): one tied pair (the other pair's
+    triples drawn independently) is read perfectly by one group in 48/48; with two tied pairs the better group's reading has median 0.58 (mixed
+    codes) at every init scale (a 0.1, 1, 3), with the two groups reading one stream or independent streams. Both pairs read by distinct
+    groups: watching 0/48, sleep only 7, practice with pair judges 10, ideal reader (exact posterior of the two-group writer) 12.
+25. Figure `tied_binding3_plot.py` -> `tex/figures/tied_binding_three_levels.png`; note section "Three levels" in `tex/practice_identity.tex`.

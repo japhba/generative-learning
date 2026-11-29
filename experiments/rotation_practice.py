@@ -103,9 +103,10 @@ class Network:
     upper_r: np.ndarray
     upper_w: np.ndarray
     association: np.ndarray
+    last_long_score: np.ndarray | None = None
 
     def copy(self):
-        return Network(*(w.copy() for w in vars(self).values()))
+        return Network(*(None if v is None else v.copy() for v in vars(self).values()))
 
     def phases(self):
         return np.angle(self.lower_w), self.upper_w
@@ -124,7 +125,9 @@ def setup(rng, n, rule, independent_start=False):
     high = rng.uniform(-np.pi, np.pi, n)
     partner = rng.uniform(-np.pi, np.pi, n) if independent_start else high + rule.spread*rng.normal(size=n)
     lower = .4*np.exp(1j*rng.uniform(-np.pi, np.pi, (2, n)))
-    return Network(*lower, partner, high, np.zeros(n, dtype=complex))
+    # The first long word establishes the comparison for a learner using sensory history.
+    last_long = np.ones(n) if rule.verdict == "previous_word" else None
+    return Network(*lower, partner, high, np.zeros(n, dtype=complex), last_long)
 
 
 def read(low, high, y, d, coarse, kappa, right_kappa=None):
@@ -160,6 +163,11 @@ def update(net, y, d, coarse, rule, *, watch=False, mode="regular", previous=Non
         verdict = np.maximum(0, agreement - np.cos(high-reference))
     elif rule.verdict == "signed":
         verdict = agreement
+    elif rule.verdict == "tuning":
+        verdict = np.exp((rule.concentration / 8) * (agreement - 1))
+    elif rule.verdict == "previous_word":
+        verdict = (agreement > net.last_long_score).astype(float)
+        np.copyto(net.last_long_score, agreement, where=deep)
     else:
         verdict = (1+agreement)/2
     if mode == "unjudged":
@@ -228,7 +236,8 @@ if __name__ == "__main__":
     parser.add_argument("--concentration", type=float, default=18)
     parser.add_argument("--rate", type=float, default=.65)
     parser.add_argument("--witness", choices=("association", "shallow"), default="association")
-    parser.add_argument("--verdict", choices=("positive", "centered", "signed", "better", "increase"), default="positive")
+    parser.add_argument("--verdict", choices=("positive", "centered", "signed", "better", "increase", "tuning", "previous_word"),
+                        default="positive")
     parser.add_argument("--family", choices=("independent", "repeated"), default="independent")
     parser.add_argument("--independent-start", action="store_true")
     args = parser.parse_args()

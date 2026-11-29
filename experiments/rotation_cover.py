@@ -1,5 +1,6 @@
 """A shared hidden orientation keeps the shallow verifier identifiable on own trials."""
 import argparse
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,6 +17,7 @@ POS = np.arange(FINE)
 LIFT = (1+.96*np.cos(POS*STEP/2))/2
 KA, KB = [NOISE[i, POS % Q]*LIFT for i in (2, 3)]
 MARKS = (0, 4, 16, 32, 64, 128, 256, 384, 512, 768)
+CLASSIC_MARKS = (0, 128, 512, 768, 1024)
 ARMS = ("own", "teacher", "twin", "bounded", "frozen_reader", "frozen_writer", "classic", "classic_open",
         "protected_own", "protected_teacher", "protected_twin", "flat_own", "flat_teacher", "delayed", "unjudged")
 
@@ -162,11 +164,12 @@ def targets(rng, n):
     return low, wrap(2*low+STEP*rng.integers(-1, 2, n))
 
 
-def study(seed, n, names, marks, watch=6):
+def study(seed, n, names, marks, watch=6, verdict=RULE.verdict):
     rng = np.random.default_rng(seed)
+    rule = replace(RULE, verdict=verdict)
     target = targets(rng, n)
     truth = [Reference.build(p, RULE.concentration) for p in laws(BASES, *target)]
-    fork = [setup(rng, n, RULE) for _ in range(2)]
+    fork = [setup(rng, n, rule) for _ in range(2)]
     hist, flags, observed = [], [], []
     watch_marks = np.arange(watch+1) if watch <= 32 else np.unique([0, watch, *(2**k for k in range(watch.bit_length()) if 2**k <= watch)])
     for t in range(watch+1):
@@ -178,7 +181,7 @@ def study(seed, n, names, marks, watch=6):
             flags.append(deep)
             observed.append(w[:3])
             for net in fork:
-                update(net, *w[:3], RULE, deep=deep, cover=2)
+                update(net, *w[:3], rule, deep=deep, cover=2)
     words = np.array(observed).transpose(1, 2, 0)
     flags = np.array(flags).T
     seen = flags.any(axis=1)
@@ -237,7 +240,7 @@ def study(seed, n, names, marks, watch=6):
                 else:
                     word = draw(*net.phases(), noises[i], deep, flat=k == "flat_own")
                 mode = k if k in ("delayed", "unjudged") else "regular"
-                score = update(net, *word[:3], RULE, deep=deep, cover=2, mode=mode, previous=prev[i])
+                score = update(net, *word[:3], rule, deep=deep, cover=2, mode=mode, previous=prev[i])
                 if k == "delayed":
                     prev[i] = score
                 if k == "frozen_reader":
@@ -277,20 +280,20 @@ def budget(seed, n):
     return dict(totals=totals, fractions=fractions, grid=values)
 
 
-def compare_classic(seed, n):
+def compare_classic(seed, n, verdict=RULE.verdict, marks=CLASSIC_MARKS):
     """Powered population-only replication at the already tested long Watching fork."""
     rng = np.random.default_rng(seed)
+    rule = replace(RULE, verdict=verdict)
     target = targets(rng, n)
     truth = laws(VISIBLE, *target)
-    fork = [setup(rng, n, RULE) for _ in range(2)]
+    fork = [setup(rng, n, rule) for _ in range(2)]
     for _ in range(256):
         deep = rng.random(n) < PROB
         word = draw(*target, rng.random((10, n)), deep)
         for net in fork:
-            update(net, *word[:3], RULE, deep=deep, cover=2)
+            update(net, *word[:3], rule, deep=deep, cover=2)
     nets = {k: [net.copy() for net in fork] for k in ("own", "teacher", "classic_open")}
     curves = {k: [] for k in nets}
-    marks = (0, 128, 512, 768, 1024)
     for t in range(max(marks)+1):
         if t in marks:
             for k, pair in nets.items():
@@ -301,8 +304,8 @@ def compare_classic(seed, n):
             for i, eps in enumerate(noise):
                 teacher = draw(*target, eps, deep)
                 net = nets["own"][i]
-                update(net, *draw(*net.phases(), eps, deep)[:3], RULE, deep=deep, cover=2)
-                update(nets["teacher"][i], *teacher[:3], RULE, deep=deep, cover=2)
+                update(net, *draw(*net.phases(), eps, deep)[:3], rule, deep=deep, cover=2)
+                update(nets["teacher"][i], *teacher[:3], rule, deep=deep, cover=2)
                 net = nets["classic_open"][i]
                 wake = t % 2 == 0
                 classic(net, teacher if wake else draw(*net.phases(), eps, deep), deep, wake, True)
@@ -350,16 +353,23 @@ if __name__ == "__main__":
     parser.add_argument("--seed", type=int, default=291941)
     parser.add_argument("--worlds", type=int, default=384)
     parser.add_argument("--watch", type=int, default=6)
-    parser.add_argument("--marks", nargs="+", type=int, default=MARKS)
+    parser.add_argument("--marks", nargs="+", type=int)
     parser.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
+    parser.add_argument("--verdict", choices=("better", "tuning", "previous_word"), default=RULE.verdict,
+                        help="shallow response for the study and classic suites")
     args = parser.parse_args()
+    if args.marks is None:
+        args.marks = CLASSIC_MARKS if args.suite == "classic" else MARKS
+    if args.suite not in ("study", "classic") and args.verdict != RULE.verdict:
+        parser.error("alternative verdicts apply to the study and classic suites")
     if args.suite == "audit":
         audit()
     else:
         if args.out is None:
             parser.error("supply --out for study results")
         if args.suite == "classic":
-            parts = [compare_classic(np.random.SeedSequence([args.seed, off]).generate_state(1)[0], min(64, args.worlds-off))
+            parts = [compare_classic(np.random.SeedSequence([args.seed, off]).generate_state(1)[0],
+                                     min(64, args.worlds-off), args.verdict, args.marks)
                      for off in tqdm(range(0, args.worlds, 64), desc="normalized wake")]
             result = {k: (parts[0][k] if k=="marks" else np.concatenate([p[k] for p in parts], axis=2))
                       for k in parts[0]}
@@ -367,7 +377,7 @@ if __name__ == "__main__":
             result = budget(args.seed, args.worlds)
         else:
             parts = [study(np.random.SeedSequence([args.seed, off]).generate_state(1)[0],
-                           min(32, args.worlds-off), args.arms, args.marks, args.watch)
+                           min(32, args.worlds-off), args.arms, args.marks, args.watch, args.verdict)
                      for off in tqdm(range(0, args.worlds, 32), desc="shared orientation")]
             result = {}
             for k in parts[0]:
@@ -377,5 +387,7 @@ if __name__ == "__main__":
                 else:
                     axis = 0 if k in ("oracle", "direct", "flags") else 1 if k in ("words", "target") else 2
                     result[k] = np.concatenate(vals, axis=axis)
+        if args.suite in ("study", "classic"):
+            result["verdict"] = args.verdict
         args.out.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(args.out, deep_probability=PROB, **result)

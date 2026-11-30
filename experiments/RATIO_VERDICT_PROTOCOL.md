@@ -87,7 +87,7 @@ Pilot seed 1 for design choices; confirmation seeds fixed in an amendment before
   mixes 1/8-3/4, no-verdict and twin mixes at 1/2, twin, exact, wired, exact_rA. Two levels, seeds 401-402 (16 worlds),
   sleep 0.1 and 0.01, arms teacher, own_fwd, mixes 1/4 and 1/2, no-verdict and twin mixes at 1/2, exact, wired.
 
-## 30 November 2026, 00:20 GMT. Results of the final panels; one exploratory run added after them
+## 30 November 2026, 00:03 GMT. Results of the final panels; one exploratory run added after them
 - Write-up: `tex/ratio_verdict.tex`, figure `tex/figures/ratio_verdict.png` (`experiments/ratio_verdict_plot.py`).
 - One level (32 worlds, clip 10): fast sleep (0.1): all-teacher 0.60 / 0.11 nats at 4,096 / 8,192 further strings, mixes
   1/8 and 1/4 tie, own alone 3.00 / 2.63. Slow sleep (0.01): own alone 3.01 / 2.16 against all-teacher 4.25 / 4.00, loses

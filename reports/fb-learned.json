@@ -1,0 +1,43 @@
+{
+ "runs": [
+  {
+   "world": "maze",
+   "d": 16,
+   "steps": 100000,
+   "on_goal": 0.08253205128205128,
+   "quality": 0.09346882782595155,
+   "span_in_smooth": 0.9993566303503233,
+   "span_chance": 0.15384615384615385,
+   "fixed_on_goal": 0.21153846153846154,
+   "fixed_on_goal_one_less": 0.20192307692307693,
+   "best_on_goal": 0.10780325443786981,
+   "seconds": 1112.9445450305939
+  },
+  {
+   "world": "maze",
+   "d": 32,
+   "steps": 100000,
+   "on_goal": 0.14774408284023668,
+   "quality": 0.15711865908530576,
+   "span_in_smooth": 0.9717104402141507,
+   "span_chance": 0.3076923076923077,
+   "fixed_on_goal": 0.7019230769230769,
+   "fixed_on_goal_one_less": 0.6538461538461539,
+   "best_on_goal": 0.1551405325443787,
+   "seconds": 1164.6685481071472
+  },
+  {
+   "world": "maze",
+   "d": 64,
+   "steps": 100000,
+   "on_goal": 0.5233912721893491,
+   "quality": 0.5223539524778108,
+   "span_in_smooth": 0.997501247409564,
+   "span_chance": 0.6153846153846154,
+   "fixed_on_goal": 1.0,
+   "fixed_on_goal_one_less": 1.0,
+   "best_on_goal": 0.5427144970414202,
+   "seconds": 1274.791971206665
+  }
+ ]
+}

@@ -5,6 +5,7 @@ Reader B: the lowest d/2 harmonics of the ring, or one unit per site (d = K). Pr
 transitions, F_z(s,a) <- B(s) + gamma F_z(s', pi_z(s')) with pi_z greedy on F_z . z. No reward and no new data.
 A reward r enters only afterwards, through its code z_R = E_rho[r B] (rho uniform over sites).
 """
+import json
 import numpy as np, matplotlib.pyplot as plt
 from pathlib import Path
 from tqdm.auto import tqdm
@@ -76,10 +77,11 @@ def checks(nxt):
         while s != 0: s = nxt[s, pi[s]]; n += 1; assert n <= K
         steps.append(n)
     print(f"mean steps to a goal: random walker {np.linalg.solve(A, rhs)[1:].mean():.1f}, learner with d = 2 {np.mean(steps):.2f}")
+    return dict(walker_steps=float(np.linalg.solve(A, rhs)[1:].mean()), learner_steps=float(np.mean(steps)))
 
 
 def main():
-    nxt = watch(np.random.default_rng(SEED)); checks(nxt)
+    nxt = watch(np.random.default_rng(SEED)); numbers = dict(sites=K, gamma=GAMMA, first_sweep_all_optimal={}) | checks(nxt)
     tasks = {"one goal": [np.eye(K)[0]], "nearer of two goals": [np.eye(K)[0] + np.eye(K)[sep] for sep in range(1, K // 2 + 1)]}
     best = {name: [best_returns(r, nxt) for r in rewards] for name, rewards in tasks.items()}
     fig, (ax_sweep, ax_dim) = plt.subplots(1, 2, figsize=plt.figaspect(0.42), layout="constrained")
@@ -89,15 +91,15 @@ def main():
         policies = practice(reader(d), code(r, reader(d)), nxt, sweeps[-1])[0]
         curve = [frac_optimal(pi, r, best["one goal"][0], nxt) for pi in policies]
         ax_sweep.plot(sweeps, curve, marker="o", label=f"d = {d}" + (" (one unit per site)" if d == K else ""))
-        print(f"one goal, d = {d}: first sweep with every start optimal = {next((n for n, c in zip(sweeps, curve) if c == 1), None)}; curve {np.round(curve, 3).tolist()}")
+        numbers["first_sweep_all_optimal"][d] = int(next(n for n, c in zip(sweeps, curve) if c == 1)); print(f"one goal, d = {d}: first sweep with every start optimal = {numbers['first_sweep_all_optimal'][d]}; curve {np.round(curve, 3).tolist()}")
     ax_sweep.set(xlabel="Bellman sweeps over the stored transitions", ylabel="starts with the best route to the goal", title="Practice: one goal"); ax_sweep.xaxis.get_major_locator().set_params(integer=True); ax_sweep.legend()
 
     dims = [*range(2, K, 2), K]
     for name, rewards in tasks.items():
         curve = [np.mean([frac_optimal(practice(reader(d), code(r, reader(d)), nxt, SWEEPS_FINAL)[0][-1], r, V, nxt) for r, V in zip(rewards, best[name])]) for d in tqdm(dims, desc=name)]
-        ax_dim.plot(dims, curve, marker="o", label=name); print(name, dict(zip(dims, np.round(curve, 3).tolist())))
+        ax_dim.plot(dims, curve, marker="o", label=name); numbers[name] = dict(zip(dims, map(float, curve))); print(name, dict(zip(dims, np.round(curve, 3).tolist())))
     ax_dim.set(xlabel="code dimension d", ylabel="starts with the best policy", title="After practice: what d buys"); ax_dim.legend()
-    fig.savefig(OUT, dpi=150); print(OUT)
+    fig.savefig(OUT, dpi=150); fig.savefig(OUT.with_suffix(".svg")); OUT.with_suffix(".json").write_text(json.dumps(numbers, indent=1)); print(OUT)
 
 
 if __name__ == "__main__": main()

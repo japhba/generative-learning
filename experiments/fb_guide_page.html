@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="overlyx" content="article">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="pragma" content="no-cache">
+<meta http-equiv="expires" content="0">
+<title>Forward-backward representations: a reading guide</title>
+<style>/*__KATEX_CSS__*/</style>
+<style>
+:root{color-scheme:light;--bg:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--grid:#e1e0d9;--axis:#c3c2b7;--border:rgba(11,11,11,.10);--link:#1c5cab;--note:#fdf3e7;--pos:#c0392b;--neg:#2a6fb5;--zero:#ffffff;--accent:#d9720b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);--link:#86b6ef;--note:#2a2218;--pos:#e66767;--neg:#5a9ee0;--zero:#2c2c2a;--accent:#f0a04b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--grid:#2c2c2a;--axis:#383835;--border:rgba(255,255,255,.10);--link:#86b6ef;--note:#2a2218;--pos:#e66767;--neg:#5a9ee0;--zero:#2c2c2a;--accent:#f0a04b}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:900px;margin:0 auto;padding:0 16px 64px}
+header{padding:48px 0 8px}
+h1{font-size:clamp(1.7rem,4.2vw,2.4rem);line-height:1.15;letter-spacing:-.02em;margin:8px 0 16px}
+h2{font-size:1.45rem;line-height:1.25;margin:0 0 12px}
+h3{font-size:1.05rem;margin:22px 0 6px}
+p{margin:0 0 14px}
+a{color:var(--link)}
+section{padding-top:44px}
+.eyebrow{font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);font-weight:650}
+.byline{color:var(--ink2);font-size:.92rem}
+.lede{font-size:1.1rem;color:var(--ink2)}
+ul,ol{padding-left:22px}li{margin-bottom:6px}
+.katex-display{overflow-x:auto;overflow-y:hidden;padding:2px 0}
+figure{margin:22px 0}
+figure img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--border);border-radius:12px}
+figcaption{font-size:.88rem;color:var(--ink2);margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:.92rem;margin:6px 0 14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
+thead th{color:var(--ink2);font-weight:650;border-bottom:1px solid var(--axis)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}td.num{white-space:nowrap}
+.table-wrap{overflow-x:auto}
+footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--grid);font-size:.82rem;color:var(--ink2)}
+code{overflow-wrap:anywhere}
+figure.widget{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+figure.widget .controls{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;font-size:.92rem;margin-bottom:6px}
+figure.widget button{font:inherit;padding:4px 12px;border:1px solid var(--axis);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+figure.widget input[type=range]{vertical-align:middle;width:180px}
+figure.widget svg{display:block;width:100%;height:auto}
+figure.widget svg text{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:var(--ink2)}
+figure.widget .site{cursor:pointer;stroke:var(--axis);stroke-width:1}
+figure.widget .site.goal{stroke:var(--ink);stroke-width:3}
+figure.widget .ink{stroke:var(--ink);fill:none}
+figure.widget .inkfill{fill:var(--ink);stroke:none}
+figure.widget .faint{stroke:var(--axis);fill:none}
+figure.widget .code{stroke:var(--accent);fill:none;stroke-width:3}
+figure.widget .codefill{fill:var(--accent);stroke:none}
+figure.widget .codeline{stroke:var(--accent);fill:none;stroke-width:2}
+figure.widget .dot{stroke:var(--axis);stroke-width:1}
+figure.widget .readout{font-size:.95rem;margin:6px 0 0}
+@media (max-width:720px){body{font-size:16px}header{padding-top:28px}section{padding-top:34px}}
+@media print{body{background:#fff}}
+</style>
+</head>
+<body>
+<main>
+<article>
+<header>
+<div class="eyebrow">Generative learning · related work · reading guide</div>
+<h1>Forward-backward representations: a reading guide</h1>
+<p class="byline">Guide to Touati and Ollivier 2021, <a href="https://arxiv.org/abs/2103.07945">Learning One Representation to Optimize All Rewards</a> (arXiv 2103.07945). {{built}}. Claude (Fable 5.2) for Jan Bauer. The ring and the maze of sections 3 and 4 were computed for this guide; the paper's own experiments are in section 5.</p>
+<p class="abstract lede">\(\mathbf B(s')\) is an address: \(d\) numbers that say where the state \(s'\) lies on a smooth map of the world. \(\mathbf F(s,a,\mathbf z)\) is an itinerary: the sum of the addresses of all the states the learner will pass through if it takes action \(a\) in state \(s\) and then follows the policy for task \(\mathbf z\), with later states counting less. Their dot product is the time the learner will spend at \(s'\). A task is a direction \(\mathbf z\) in the same space, and the learner takes the action whose itinerary points most along it. Both functions are learned from transitions, without any reward. A reward that arrives later is turned into a code by one average, and the policy for that code is the best one for the part of the reward that the addresses can express.</p>
+<p class="abstract">On a ring of {{ring_sites}} sites, two numbers per site are enough: every goal is reached by the shortest route, in {{ring_learner_steps}} steps on average where the random walker that supplied the data needs {{ring_walker_steps}}. In a four-room maze of {{maze_cells}} cells, the first three numbers of an address say which room the cell is in. With {{d_small}} numbers the learner stops next to its goal from {{next_small}} of the starts, which is what the paper reports for its maze at \(d=25\); with {{d_large}} it ends on the goal from every start. Rewards with sharp structure, such as the nearer of two goals or a door to avoid, need more, up to one number per cell. With networks trained by the paper's rule, the reader settles into the same smooth modes ({{l_span_min}} to {{l_span_max}} of its span), while the policies read from the trained \(\mathbf F\) stay behind those of the exact one ({{l_on_large}} against {{on_large}} of the starts on the goal at \(d={{d_large}}\), after an eighth of the paper's training length).</p>
+</header>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Symbol</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>\(s,\ a,\ s^+\)</td><td>State, action, and the state that follows. \(\gamma\) is the discount.</td></tr>
+<tr><td>\(\rho\)</td><td>How often each state occurs in the data.</td></tr>
+<tr><td>\(M^\pi(s,a,s')\)</td><td>Successor measure: the discounted number of visits to \(s'\) after taking \(a\) in \(s\) and following the policy \(\pi\).</td></tr>
+<tr><td>\(r\)</td><td>Reward. A function of the state, given only after training.</td></tr>
+<tr><td>\(\mathbf z\)</td><td>Code: \(d\) numbers that name a task and its policy \(\pi_{\mathbf z}\).</td></tr>
+<tr><td>\(\mathbf B(s')\)</td><td>Backward representation: the address of \(s'\) as a place to arrive at.</td></tr>
+<tr><td>\(\mathbf F(s,a,\mathbf z)\)</td><td>Forward representation: the itinerary from \((s,a)\) under \(\pi_{\mathbf z}\).</td></tr>
+<tr><td>\(\mathbf z_R\)</td><td>The code of a reward, \(\mathbb E_{s\sim\rho}[r(s)\,\mathbf B(s)]\).</td></tr>
+<tr><td>\(r_{\mathbf z}\)</td><td>The reward a code stands for, \(r_{\mathbf z}(s)=\mathbf B(s)^\top\mathbf z\).</td></tr>
+</tbody></table></div>
+
+<section>
+<h2>1. The idea in three steps</h2>
+
+<h3>A table of futures</h3>
+<p>Fix a policy \(\pi\). Its successor measure counts, for every start, how much discounted time will be spent in every state:</p>
+\[M^\pi(s,a,s')=\sum_{t\ge 0}\gamma^t\,\mathrm{Pr}_\pi(s_t=s'\mid s_0=s,\ a_0=a).\]
+<p>The value of any reward is one sum over this table, \(Q^\pi_r(s,a)=\sum_{s'}M^\pi(s,a,s')\,r(s')\). The table depends on the world and on the policy, not on the reward. It obeys a Bellman equation of its own (written for a world without chance; otherwise average over \(s^+\)),</p>
+\[M^\pi(s,a,s')=\delta_{s,s'}+\gamma\,M^\pi\big(s^+,\pi(s^+),s'\big),\]
+<p>so it can be learned from transitions alone.</p>
+
+<h3>Two short vectors in place of the table</h3>
+<p>The table has one entry per pair of states. The paper writes it as a product of two vectors of \(d\) numbers each,</p>
+\[M^\pi(s,a,s')=\mathbf F(s,a)^\top\mathbf B(s')\,\rho(s').\]
+<p>Any reward then enters through \(d\) numbers:</p>
+\[Q^\pi_r(s,a)=\mathbf F(s,a)^\top\mathbf z_R,\qquad \mathbf z_R=\sum_{s'}\rho(s')\,r(s')\,\mathbf B(s')=\mathbb E_{s'\sim\rho}\big[r(s')\,\mathbf B(s')\big].\]
+<p>To see what the two factors mean, take \(\mathbf B\) normalized, \(\mathbb E_\rho[\mathbf B\mathbf B^\top]=\mathbf 1\). This costs nothing, because a change of basis in \(\mathbf B\) can be undone in \(\mathbf F\) (their Remark 7). Multiplying the factorization by \(\mathbf B(s')^\top\) and summing over \(s'\) gives</p>
+\[\mathbf F(s,a)=\sum_{s'}M^\pi(s,a,s')\,\mathbf B(s')=\mathbb E_\pi\Big[\sum_{t\ge 0}\gamma^t\,\mathbf B(s_t)\,\Big|\,s_0=s,\ a_0=a\Big].\]
+<ul>
+<li><strong>\(\mathbf B(s')\) is an address.</strong> It places \(s'\) on a map with \(d\) coordinates. Two states get similar addresses if they are reached from the same starts at about the same time.</li>
+<li><strong>\(\mathbf F(s,a)\) is an itinerary.</strong> It is the sum of the addresses of the states on the way, each weighted by \(\gamma^t\).</li>
+<li><strong>\(\mathbf F(s,a)^\top\mathbf B(s')\)</strong> asks how much of the itinerary lies at the address of \(s'\). That is the time spent at \(s'\), relative to how common \(s'\) is in the data.</li>
+<li><strong>\(\mathbf z_R\) is a wish.</strong> It is the average address of the rewarded states, and \(\mathbf F(s,a)^\top\mathbf z_R\) is how much of the itinerary lies at rewarded addresses, which is the value.</li>
+</ul>
+<p>The names come from the direction in which each factor looks. \(\mathbf F\) looks forward from \((s,a)\): where will I go. \(\mathbf B\) looks backward from \(s'\): from where, and how soon, is this state reached. With \(d\) smaller than the number of states the product can only approximate the table. For one policy the best approximation is the singular value decomposition of the table, which keeps the \(d\) directions along which futures differ most. For a random walker these are the functions that change most slowly along paths: the lowest harmonics on a ring, and "which room" in a maze.</p>
+
+<h3>One policy for every code</h3>
+<p>The table belongs to one policy, and the best policy depends on the reward, which is not known during training. The paper's move is to train a whole family of policies, one for every code \(\mathbf z\in\mathbb R^d\) (their Definition 1):</p>
+\[\pi_{\mathbf z}(s)=\arg\max_a\ \mathbf F(s,a,\mathbf z)^\top\mathbf z,\qquad \mathbf F(s,a,\mathbf z)^\top\mathbf B(s')\,\rho(s')=M^{\pi_{\mathbf z}}(s,a,s')\quad\text{for every }\mathbf z.\]
+<p>The same vector plays two roles: it names a policy, and it is the reward direction that this policy climbs. When a reward \(r\) arrives, compute \(\mathbf z_R\). By the second step, \(\mathbf F(s,a,\mathbf z_R)^\top\mathbf z_R\) is the value of \(\pi_{\mathbf z_R}\) for \(r\). By definition, \(\pi_{\mathbf z_R}\) takes the action with the largest such value. A policy that is greedy for its own values is optimal (Bellman), so \(\pi_{\mathbf z_R}\) is the best policy for \(r\) (their Theorem 2). Nothing is planned at that point: one average over states where the reward is known, then one argmax per step.</p>
+<p>The planning has been done before, once for every direction \(\mathbf z\), and the reward is seen only through \(\mathbf z_R\). If \(\mathbf F\) is exact for a given \(\mathbf B\), the policy is the best one for \(r_{\mathbf z_R}(s)=\mathbf B(s)^\top\mathbf z_R\), the projection of \(r\) onto what the addresses can express (their Theorem 14). Whatever part of the reward lies outside is invisible to the learner. An exact representation is guaranteed to exist only with as many numbers as there are state-action pairs (their Proposition 6).</p>
+</section>
+
+<section>
+<h2>2. How \(\mathbf F\) and \(\mathbf B\) are learned</h2>
+<p>Put the factorization into the Bellman equation of step one. For every \(\mathbf z\), every transition \((s,a,s^+)\) and every target state \(s'\),</p>
+\[\mathbf F(s,a,\mathbf z)^\top\mathbf B(s')\,\rho(s')=\delta_{s,s'}+\gamma\,\mathbf F\big(s^+,\pi_{\mathbf z}(s^+),\mathbf z\big)^\top\mathbf B(s')\,\rho(s').\]
+<p>The loss is the squared difference of the two sides, averaged over transitions from the data, target states \(s'\sim\rho\) and codes drawn from a fixed distribution (their equation 164):</p>
+\[\mathcal L=\tfrac12\,\mathbb E\Big[\big(\mathbf F(s,a,\mathbf z)^\top\mathbf B(s')-\gamma\,\bar{\mathbf F}(s^+,\pi_{\mathbf z}(s^+),\mathbf z)^\top\bar{\mathbf B}(s')\big)^2\Big]-\mathbb E\big[\mathbf F(s,a,\mathbf z)^\top\mathbf B(s)\big].\]
+<p>The last term is what remains of \(\delta_{s,s'}\). It pulls the itinerary from \((s,a)\) toward the address of \(s\) itself; the first term passes addresses back along transitions.</p>
+<ul>
+<li><strong>No reward appears.</strong> Codes are random directions with a heavy-tailed length. "Any number of values of \(\mathbf z\) may be sampled: this does not use up training samples."</li>
+<li><strong>The data can come from any policy.</strong> Only \(s^+\) is taken from the data; the action taken there is the learner's own, \(\pi_{\mathbf z}(s^+)\). In the mazes the data come from a policy that acts at random.</li>
+<li><strong>Stabilizers.</strong> \(\bar{\mathbf F},\bar{\mathbf B}\) are slowly updated copies; the argmax in the target is a softmax; a penalty keeps \(\mathbf B\) close to normalized.</li>
+<li><strong>Networks.</strong> Both are networks with three hidden layers of 256 units. \(\mathbf F\) reads the state and the code and returns one vector per action (actions are discrete throughout); \(\mathbf B\) reads the state, or a chosen part of it.</li>
+</ul>
+<p>What is proved about the result: at a minimum of the loss for one code, \(\mathbf F\) is the itinerary of \(\mathbf B\) and \(\mathbf B\) is its mirror image for \(\mathbf F\), the conditions of a singular value decomposition (their Theorem 13); and if \(\mathbf F^\top\mathbf B\) is within \(\varepsilon\) of the true table, the policy loses at most \(3\varepsilon\,\Vert r\Vert_\infty/(1-\gamma)\) in value (their Theorem 8). What is not proved: that training gets there, and which \(d\) directions a \(\mathbf B\) shared by all policies keeps. The authors expect smooth ones ("presumably, \(\mathbf F\) and \(\mathbf B\) will learn spatially smooth rewards first").</p>
+<p>The two examples below take a shortcut that Theorem 14 covers. \(\mathbf B\) is set by hand to the smoothest modes of the random walker, and \(\mathbf F\) is computed exactly for each code by dynamic programming on the stored transitions. The end of section 4 trains both with the paper's rule and compares.</p>
+</section>
+
+<section>
+<h2>3. A simple example: the ring</h2>
+<p>The world is a ring of {{ring_sites}} sites with three actions: stay, one step left, one step right. The data are the steps of a random walker, \(\rho\) is uniform and \(\gamma={{gamma}}\). The paper gives a solution with \(d=2\) in closed form (its Appendix B.2). With \(\theta_s=2\pi s/{{ring_sites}}\),</p>
+\[\mathbf B(s)=\begin{pmatrix}\cos\theta_s\\ \sin\theta_s\end{pmatrix},\qquad \mathbf F(s,a)=\begin{pmatrix}\cos\theta_{s+a}\\ \sin\theta_{s+a}\end{pmatrix},\qquad \mathbf F(s,a)^\top\mathbf B(g)=\cos(\theta_{s+a}-\theta_g).\]
+<p>The address of a site is its position on the circle, drawn in the plane. The itinerary of an action is the position of the site where it lands. The code of a goal \(g\) is an arrow pointing at \(g\), and the learner takes the step that lands closest to where the arrow points. That is the shortest way round, for every goal. (This \(\mathbf F\) looks one step ahead. The exact itinerary, used in the computations below, sums the positions along the whole route; for a single goal it ranks the actions in the same way.)</p>
+<p>What a code keeps of a reward shows in the round trip from a reward to its code and back, \(r\to\mathbf z_R\to r_{\mathbf z_R}\):</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Reward \(r\)</th><th>Code \(\mathbf z_R\)</th><th>Reward the code stands for</th><th>Outcome</th></tr></thead>
+<tbody>
+<tr><td>One at the goal \(g\)</td><td>Arrow pointing at \(g\)</td><td>A hill \(\propto\cos(\theta_s-\theta_g)\) with its top at \(g\)</td><td>Right. The hill and the spike have the same best policy.</td></tr>
+<tr><td>One at each of two goals</td><td>Sum of two arrows, pointing between the goals</td><td>One hill with its top between the goals</td><td>Wrong. The learner walks to the midpoint and stays there.</td></tr>
+</tbody></table></div>
+
+<figure class="widget" id="ringBlock">
+<div class="controls">
+<label>Code dimension \(d\) <input id="rwD" type="range" min="2" max="{{ring_sites}}" step="2" value="2"> <output id="rwDv">2</output></label>
+<button id="rwOne" type="button">One goal</button>
+<button id="rwTwo" type="button">Two goals</button>
+</div>
+<svg id="rwSvg" viewBox="0 0 720 330" role="img" aria-label="A ring of sites colored by the reward that the current code stands for, with the policy drawn as arrows around it, and a plot of the true reward and the reward the code stands for against the site."></svg>
+<p class="readout" id="rwRead"></p>
+<figcaption><strong>A code keeps the smooth part of a reward, and the policy is the best one for that part.</strong> Click a site to put a reward there or to take it away. Sites are colored by the reward the code stands for (red positive, blue negative) and the true reward has a dark outline. The arrows around the ring are the policy; a dot means stay. The arrow at the center is the first pair of numbers of the code. Right: the true reward (bars) and the reward the code stands for (line), each scaled to its largest value. The reader is the lowest harmonics of the ring, and one unit per site at the largest dimension.</figcaption>
+<script>
+(function () {
+  const K = {{ring_sites}}, GAMMA = {{gamma}}, ACT = [0, -1, 1], NS = 'http://www.w3.org/2000/svg';
+  let goals = new Set([8]), d = 2;
+  const nxt = (s, a) => (s + ACT[a] + K) % K, ang = s => 2 * Math.PI * s / K;
+  function reader(dim) {
+    return Array.from({length: K}, (_, s) => {
+      const b = [];
+      if (dim === K) { for (let k = 0; k < K; k++) b.push(k === s ? Math.sqrt(K) : 0); return b; }
+      for (let m = 1; m <= dim / 2; m++) b.push(Math.SQRT2 * Math.cos(m * ang(s)));
+      for (let m = 1; m <= dim / 2; m++) b.push(Math.SQRT2 * Math.sin(m * ang(s)));
+      return b;
+    });
+  }
+  function plan(r) {
+    let Q = Array.from({length: K}, () => [0, 0, 0]);
+    for (let it = 0; it < 700; it++) { const V = Q.map(q => Math.max(q[0], q[1], q[2])); Q = Q.map((_, s) => ACT.map((_, a) => r[s] + GAMMA * V[nxt(s, a)])); }
+    return Q.map(q => { let best = 0; for (let a = 1; a < 3; a++) if (q[a] > q[best] + 1e-10) best = a; return best; });
+  }
+  function value(pi, r) { let V = new Array(K).fill(0); for (let it = 0; it < 700; it++) V = V.map((_, s) => r[s] + GAMMA * V[nxt(s, pi[s])]); return V; }
+  function el(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; }
+  function color(t) { const c = t >= 0 ? 'var(--pos)' : 'var(--neg)'; return 'color-mix(in srgb, ' + c + ' ' + Math.round(100 * Math.min(1, Math.abs(t))) + '%, var(--zero))'; }
+  function draw() {
+    const svg = document.getElementById('rwSvg'); while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const B = reader(d), r = Array.from({length: K}, (_, s) => goals.has(s) ? 1 : 0);
+    const z = B[0].map((_, k) => r.reduce((sum, rs, s) => sum + rs * B[s][k], 0) / K), seen = B.map(b => b.reduce((sum, bk, k) => sum + bk * z[k], 0));
+    const top = Math.max(1e-12, ...seen.map(Math.abs)), pi = plan(seen), V = value(pi, r), best = value(plan(r), r);
+    const good = V.filter((v, s) => Math.abs(v - best[s]) < 1e-8).length, cx = 170, cy = 168, R = 112;
+    const pos = (s, rad) => [cx + rad * Math.sin(ang(s)), cy - rad * Math.cos(ang(s))];
+    const defs = el('defs', {}, svg);
+    const head = (id, cls, w, h) => el('path', {d: 'M0,0 L8,3 L0,6 z', class: cls}, el('marker', {id: id, viewBox: '0 0 8 6', markerWidth: w, markerHeight: h, refX: 7, refY: 3, orient: 'auto', markerUnits: 'userSpaceOnUse'}, defs));
+    head('rwHead', 'inkfill', 8, 6); head('rwCode', 'codefill', 14, 10);
+    for (let s = 0; s < K; s++) {
+      const [x, y] = pos(s, R), site = el('circle', {cx: x, cy: y, r: 9, class: 'site' + (goals.has(s) ? ' goal' : '')}, svg); site.style.fill = color(seen[s] / top);
+      site.addEventListener('click', () => { if (goals.has(s)) goals.delete(s); else goals.add(s); draw(); });
+      if (pi[s] === 0) { const [px, py] = pos(s, R + 24); el('circle', {cx: px, cy: py, r: 2.5, class: 'inkfill'}, svg); }
+      else { const half = 0.07 * ACT[pi[s]], [x1, y1] = pos(s - half * K / (2 * Math.PI), R + 24), [x2, y2] = pos(s + half * K / (2 * Math.PI), R + 24); el('line', {x1: x1, y1: y1, x2: x2, y2: y2, class: 'ink', 'stroke-width': 1.5, 'marker-end': 'url(#rwHead)'}, svg); }
+      if (s % 8 === 0) { const [tx, ty] = pos(s, R - 26); el('text', {x: tx, y: ty + 4, 'text-anchor': 'middle'}, svg).textContent = s; }
+    }
+    const zc = seen.reduce((sum, v, s) => sum + v * Math.cos(ang(s)), 0), zs = seen.reduce((sum, v, s) => sum + v * Math.sin(ang(s)), 0), len = Math.hypot(zc, zs);
+    if (len > 1e-9 * top * K) el('line', {x1: cx, y1: cy, x2: cx + 0.55 * R * zs / len, y2: cy - 0.55 * R * zc / len, class: 'code', 'marker-end': 'url(#rwCode)'}, svg);
+    const x0 = 372, x1 = 706, yz = 168, h = 116, px = s => x0 + (x1 - x0) * s / (K - 1);
+    el('line', {x1: x0 - 6, y1: yz, x2: x1 + 6, y2: yz, class: 'faint'}, svg);
+    for (const s of goals) el('line', {x1: px(s), y1: yz, x2: px(s), y2: yz - h, class: 'ink', 'stroke-width': 3}, svg);
+    el('polyline', {points: seen.map((v, s) => px(s) + ',' + (yz - h * v / top)).join(' '), class: 'codeline'}, svg);
+    seen.forEach((v, s) => { el('circle', {cx: px(s), cy: yz - h * v / top, r: 3, class: 'dot'}, svg).style.fill = color(v / top); });
+    el('text', {x: x1 + 6, y: 326, 'text-anchor': 'end'}, svg).textContent = 'site';
+    [0, 8, 16, 24].forEach(s => { el('text', {x: px(s), y: 310, 'text-anchor': 'middle'}, svg).textContent = s; });
+    el('text', {x: x0 - 6, y: 24}, svg).textContent = 'true reward (bars), reward the code stands for (line)';
+    document.getElementById('rwDv').textContent = d;
+    document.getElementById('rwRead').textContent = goals.size === 0 ? 'No reward: click a site to put one there.' : 'With ' + d + ' numbers per site, the policy for this code is the best one from ' + good + ' of ' + K + ' starts.';
+  }
+  function start() {
+    const block = document.getElementById('ringBlock'); if (!block || block.closest('[data-ol-embed-hidden]')) return;
+    document.getElementById('rwD').addEventListener('input', e => { d = +e.target.value; draw(); });
+    document.getElementById('rwOne').addEventListener('click', () => { goals = new Set([8]); draw(); });
+    document.getElementById('rwTwo').addEventListener('click', () => { goals = new Set([4, 12]); draw(); });
+    draw();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+</figure>
+
+<p>Training is replaced here by exact sweeps. For a code \(\mathbf z\), repeat \(\mathbf F(s,a,\mathbf z)\leftarrow\mathbf B(s)+\gamma\,\mathbf F(s^+,\pi_{\mathbf z}(s^+),\mathbf z)\) over the stored transitions until nothing changes. This uses no reward and no new data.</p>
+<figure class="wide"><img src="figures/fb-ring-toy.svg" alt="Two panels. Left: the share of starts with the best route to one goal against the number of Bellman sweeps, for five code dimensions. Right: the share of starts with the best policy after practice against the code dimension, for one goal and for the nearer of two goals.">
+<figcaption><strong>A coarse reader makes planning easy and blurs the reward.</strong> Left: the share of starts from which the learner takes the best route to one goal, against the number of sweeps, for several code dimensions. Right: the share of starts with the best policy after the sweeps have converged, for one goal and for the nearer of two goals (averaged over the distance between the two).</figcaption></figure>
+<ul>
+<li><strong>Two numbers need no planning.</strong> With \(d=2\) every start has the best route after {{ring_sweeps_small}} sweeps. The reward the code stands for is a hill with a slope everywhere, so each site knows which way to step without waiting for news from the goal. With one unit per site the reward is a spike, the news travels one site per sweep, and it takes {{ring_sweeps_full}} sweeps.</li>
+<li><strong>One goal is solved at every \(d\); two goals are not.</strong> The nearer of two goals is found from {{ring_two_small}} of the starts at \(d=2\) and from every start only from \(d={{ring_two_full_from}}\) on.</li>
+<li><strong>Against the data.</strong> The walker that supplied the transitions needs {{ring_walker_steps}} steps on average to reach a given site; the learner needs {{ring_learner_steps}}, the shortest possible.</li>
+</ul>
+</section>
+
+<section>
+<h2>4. A harder example: four rooms</h2>
+<p>The world is a grid of 11 by 11 cells with a cross of walls and four doors, {{maze_cells}} free cells in all, like the paper's "discrete maze". There are five actions (stay and the four directions), a move into a wall stays in place, the data are again the steps of a random walker, and \(\gamma={{gamma}}\). The longest shortest route is {{maze_longest}} steps. The reader is the \(d\) smoothest modes of the walker, without the constant one, which adds the same to every action.</p>
+
+<figure class="wide"><img src="figures/fb-maze-reader.svg" alt="Six maps of the maze, one for each of the first six components of the reader. The first three are nearly constant within each room and differ between rooms; the next three vary within the rooms.">
+<figcaption><strong>The first numbers of an address say which room a cell is in, the next ones where in the room.</strong> The leading components of \(\mathbf B\) over the cells of the maze (red positive, blue negative, walls dark).</figcaption></figure>
+<p>The first three components are nearly constant within a room and change at the doors. The walker's table of futures weights them by {{eig_room}}, against {{eig_next}} for the next one, because a walker stays in its room for a long time. The components after that are slopes across the rooms. On the ring the smooth modes were harmonics; here the walls shape them.</p>
+
+<figure class="wide"><img src="figures/fb-maze-goal.svg" alt="Two rows of four maze maps, for a small and a large code dimension. Columns: the reward that the code of one goal stands for; the value with the policy as arrows and the route from one start; the true discounted occupancy of that route; and the same occupancy read through the reader.">
+<figcaption><strong>With few numbers the code of a goal stands for a blur over its room, and the learner stops next to the goal; with more it stands for a peak, and the learner arrives.</strong> One goal (star) and one start (dot), for a small code (top) and a large one (bottom). From the left: the reward the code stands for; the value \(\max_a\mathbf F^\top\mathbf z\) with the policy as arrows and the route from the start; the time the route spends in each cell; and the same quantity as \(\mathbf F^\top\mathbf B\) reports it. The last two share a square-root color scale.</figcaption></figure>
+<p>For the goal in the figure, the code of {{d_small}} numbers stands for a reward that covers the whole room and peaks one cell beside the goal. The learner walks {{ex_small_steps}} steps, through the right doors, and stops on that neighbor. With {{d_large}} numbers the reward is a peak on the goal with small ripples, and the route of {{ex_large_steps}} steps is a shortest one. The two columns on the right show the itinerary directly: \(\mathbf F^\top\mathbf B\) is the true future of the route, seen through a lens that gets sharper with \(d\).</p>
+
+<figure><img src="figures/fb-maze-dim.svg" alt="Share of starts against the code dimension, three curves: one goal, ends on the goal; one goal, ends next to the goal; nearer of two goals, best policy.">
+<figcaption><strong>Reaching one goal needs about half as many numbers as there are cells; the nearer of two goals needs all of them.</strong> Averages over all goals and starts for one goal, and over random pairs of goals for two.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Code dimension \(d\)</th>{{dim_head}}</tr></thead>
+<tbody>
+{{dim_rows}}
+</tbody></table></div>
+<p>At \(d={{d_small}}\) the learner ends on the goal from {{on_small}} of the starts and on a neighboring cell from {{next_small}}. The paper reports the same for its maze: a drop at \(d=25\), where "the agent often stops right next to its goal", and none at \(d=75\). From \(d={{on_full_from}}\) every goal is reached from every start. The nearer of two goals is harder, since the sum of two blurred peaks has its top in the wrong place for many pairs. At \(d={{d_large}}\) the policy is the best one from {{two_large}} of the starts, and from all of them only with every mode.</p>
+
+<figure class="wide"><img src="figures/fb-maze-rewards.svg" alt="Three maze maps with values and policy arrows: two goals with every cell going to the nearer one; a goal with one penalized cell on the direct route and a route that steps around it; and a goal behind a penalized door with a route through the other three doors.">
+<figcaption><strong>Codes add, so rewards can be combined after training, within what the reader resolves.</strong> Value and policy for three rewards that are not single goals: two goals; a goal (star) with a mildly penalized cell (cross) on the direct route; and a goal behind a strongly penalized door, with every mode in the code.</figcaption></figure>
+<p>A code is linear in the reward, so the code of "goal A or goal B" is the sum of two codes and the code of "goal, but not through this cell" is a difference, as in the paper's section 5.3. For this pair of goals \(d={{d_large}}\) is enough. A cell with a penalty of 2 on the direct route is avoided in {{avoid_steps}} steps instead of {{avoid_shortest}}. A door with a penalty of 20 is avoided by a route of {{door_steps}} steps through the other three doors instead of {{door_shortest}}, but only with all {{maze_modes}} modes: at \(d={{d_large}}\) the blurred penalty outweighs the blurred goal and the learner stops in front of the door.</p>
+
+<h3>The same maze with trained networks</h3>
+<p>Last, the shortcut is dropped. Both functions are networks, trained together with the loss of section 2 and the paper's architecture and settings, for {{l_steps}} gradient steps (an eighth of the paper's run). Transitions are drawn from the walker's table, and the policy is read off greedily at the end.</p>
+<figure class="wide"><img src="figures/fb-learned.svg" alt="Three panels against gradient steps for three code dimensions: the training loss, which levels off; the share of starts that end on the goal, flat for the two smaller codes and rising for the largest; and the share of the span of the trained reader inside the smoothest modes of the walker, which approaches one.">
+<figcaption><strong>The trained reader settles into the smooth modes, and the policies read from the trained \(\mathbf F\) stay behind those of the exact one.</strong> Training loss, the share of starts that end on the goal (all goals and starts), and the share of the span of the trained \(\mathbf B\) that lies inside the \(d\) smoothest modes of the walker, against gradient steps, for three code dimensions.</figcaption></figure>
+<div class="table-wrap"><table>
+<thead><tr><th>Code dimension \(d\)</th><th class="num">Span of trained \(\mathbf B\) in the \(d\) smoothest modes</th><th class="num">Same for a random \(\mathbf B\)</th><th class="num">Ends on the goal: trained \(\mathbf F\) and \(\mathbf B\)</th><th class="num">Ends on the goal: hand-set \(\mathbf B\), exact \(\mathbf F\)</th></tr></thead>
+<tbody>
+{{learned_rows}}
+</tbody></table></div>
+<ul>
+<li><strong>The reader comes out as assumed.</strong> After training, {{l_span_min}} to {{l_span_max}} of the span of \(\mathbf B\) lies in the \(d\) smoothest modes of the walker (the constant one included). This is what the paper expects and does not test. One caution: the policies used in training are soft, so their futures are not far from the walker's, and I did not try a sharper setting.</li>
+<li><strong>The trained \(\mathbf F\) is a worse planner than the exact one.</strong> At \(d={{d_large}}\), {{l_on_large}} of the starts end on the goal and the curve is still rising; at the two smaller dimensions it has leveled off. Two differences from the exact computation may explain the gap, and I did not separate them: the trained \(\mathbf F\) belongs to the soft policies of training, not to greedy ones, and a network resolves the small differences between neighboring actions only slowly. The run is short and not tuned. The paper reports that its networks match the baseline at its larger \(d\) after 800,000 steps.</li>
+</ul>
+</section>
+
+<section>
+<h2>5. The paper's experiments, and what they show</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Environment</th><th>State given to \(\mathbf F\)</th><th>What \(\mathbf B\) reads</th><th>Result as reported</th></tr></thead>
+<tbody>
+<tr><td>Discrete maze</td><td>One of 121 cells, four rooms</td><td>The cell</td><td>Drop at \(d=25\) (stops next to the goal), sharp at \(d=75\)</td></tr>
+<tr><td>Continuous maze</td><td>Position in the unit square, noisy moves of 0.1</td><td>The position</td><td>Matches goal-conditioned DQN at the best \(d\)</td></tr>
+<tr><td>FetchReach</td><td>Ten joint positions and velocities, six discrete actions</td><td>The gripper's position</td><td>Matches goal-conditioned DQN at the best \(d\)</td></tr>
+<tr><td>Ms. Pacman</td><td>Four stacked frames of 84 by 84 pixels, convolutional \(\mathbf F\)</td><td>The agent's position, read from the emulator</td><td>Plain DQN fails; FB learns faster than DQN with hindsight replay</td></tr>
+</tbody></table></div>
+<p>A full run is 800,000 gradient steps with episodes of 30 to 50 steps, \(\gamma=0.99\) in the mazes and 0.9 in the other two. Performance rises with \(d\) in every environment. Rewards that are not goals are shown as trajectories only: a goal with a forbidden region, the nearer of two goals, and a small reward nearby against a large one far away. Projections of the learned \(\mathbf B\) and \(\mathbf F\) show the rooms and walls of the mazes.</p>
+
+<h3>What the paper shows</h3>
+<ul>
+<li>Everything needed to act well for a family of rewards fits into two functions learned without reward, and a new reward costs one average.</li>
+<li>With a finite code, and \(\mathbf F\) exact for its \(\mathbf B\), the learner is an exact planner for a blurred reward (Theorem 14), with a bound on the loss in value.</li>
+<li>Trained with networks, it matches goal-conditioned baselines on four environments, and accepts rewards after training that those baselines cannot.</li>
+</ul>
+<h3>What it does not show</h3>
+<ul>
+<li><strong>A guarantee that training finds a good solution.</strong> Of the hand-built solutions the authors write: "Unfortunately, we are not able to show that the learning algorithm reaches such a solution." Which directions \(\mathbf B\) keeps is an expectation in the paper; the trained run of section 4 agrees with it.</li>
+<li><strong>A free lunch.</strong> Exactness for every reward is guaranteed only with as many numbers as state-action pairs. Sharp rewards need large \(d\): every mode for the closed door above.</li>
+<li><strong>Exploration.</strong> The data must cover the states (\(\rho>0\) everywhere); in the mazes a random policy does that.</li>
+<li><strong>Learning what to read.</strong> In the two harder environments \(\mathbf B\) is given the two or three numbers that matter (the gripper's or the agent's position).</li>
+</ul>
+<h3>Relation to our specification</h3>
+<p>In our terms \(\mathbf B\) is a reader, \(\pi_{\mathbf z}\) a writer, and the sweeps over stored transitions are Practice: generation gets better without new data, as pure computation. Three things keep the paper under related work (the entry is in <code>tex/notes/related_work.tex</code>). The checker is the stored one-step transition, which is given and never wrong, so the learner plays against a fixed verifier. The source of a transition does not matter, so own samples are worth no more than anyone's. And the world is fully observed: there is no hidden cause to infer, and the horizon stands where our spec has depth.</p>
+</section>
+
+<footer>
+<p>Code: <code>experiments/fb_ring_toy.py</code>, <code>experiments/fb_maze_toy.py</code>, <code>experiments/fb_learned.py</code>, <code>experiments/fb_learned_figure.py</code>; this page is built by <code>experiments/fb_guide_page.py</code> from <code>experiments/fb_guide_page.html</code>. Numbers: <code>reports/fb-ring-toy.json</code>, <code>reports/fb-maze-toy.json</code>, <code>reports/fb-learned.json</code>; the training runs are in <code>/nfs/gatsbystor/jbauer/generative-learning/results/fb_guide/</code>.</p>
+</footer>
+</article>
+</main>
+</body>
+</html>

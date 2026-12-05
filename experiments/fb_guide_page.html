@@ -65,9 +65,9 @@ figure.widget .readout{font-size:.95rem;margin:6px 0 0}
 <header>
 <div class="eyebrow">Generative learning · related work · reading guide</div>
 <h1>Forward-backward representations: a reading guide</h1>
-<p class="byline">Guide to Touati and Ollivier 2021, <a href="https://arxiv.org/abs/2103.07945">Learning One Representation to Optimize All Rewards</a> (arXiv 2103.07945). {{built}}. Claude (Fable 5.2) for Jan Bauer. The ring and the maze of sections 3 and 4 were computed for this guide; the paper's own experiments are in section 5.</p>
+<p class="byline">Guide to Touati and Ollivier 2021, <a href="https://arxiv.org/abs/2103.07945">Learning One Representation to Optimize All Rewards</a> (arXiv 2103.07945). {{built}}. Claude (Fable 5.2, section 4 Opus 5.5) for Jan Bauer. The ring, its training and the maze of sections 3 to 5 were computed for this guide; the paper's own experiments are in section 6.</p>
 <p class="abstract lede">\(\mathbf B(s')\) is an address: \(d\) numbers that say where the state \(s'\) lies on a smooth map of the world. \(\mathbf F(s,a,\mathbf z)\) is an itinerary: the sum of the addresses of all the states the learner will pass through if it takes action \(a\) in state \(s\) and then follows the policy for task \(\mathbf z\), with later states counting less. Their dot product is the time the learner will spend at \(s'\). A task is a direction \(\mathbf z\) in the same space, and the learner takes the action whose itinerary points most along it. Both functions are learned from transitions, without any reward. A reward that arrives later is turned into a code by one average, and the policy for that code is the best one for the part of the reward that the addresses can express.</p>
-<p class="abstract">On a ring of {{ring_sites}} sites, two numbers per site are enough: every goal is reached by the shortest route, in {{ring_learner_steps}} steps on average where the random walker that supplied the data needs {{ring_walker_steps}}. In a four-room maze of {{maze_cells}} cells, the first three numbers of an address say which room the cell is in. With {{d_small}} numbers the learner stops next to its goal from {{next_small}} of the starts, which is what the paper reports for its maze at \(d=25\); with {{d_large}} it ends on the goal from every start. Rewards with sharp structure, such as the nearer of two goals or a door to avoid, need more, up to one number per cell. With networks trained by the paper's rule, the reader settles into the same smooth modes ({{l_span_min}} to {{l_span_max}} of its span), while the policies read from the trained \(\mathbf F\) stay behind those of the exact one ({{l_on_large}} against {{on_large}} of the starts on the goal at \(d={{d_large}}\), after an eighth of the paper's training length).</p>
+<p class="abstract">On a ring of {{ring_sites}} sites, two numbers per site are enough: every goal is reached by the shortest route, in {{ring_learner_steps}} steps on average where the random walker that supplied the data needs {{ring_walker_steps}}. In a four-room maze of {{maze_cells}} cells, the first three numbers of an address say which room the cell is in. With {{d_small}} numbers the learner stops next to its goal from {{next_small}} of the starts, which is what the paper reports for its maze at \(d=25\); with {{d_large}} it ends on the goal from every start. Rewards with sharp structure, such as the nearer of two goals or a door to avoid, need more, up to one number per cell. Trained from scratch with the paper's rule on the ring, the reader first forms a crumpled loop and then rounds out into the circle of the closed form; shortest routes follow only once it is round, after about {{rl_opt90_from}} gradient steps. Our own cyclic composer is this ring at \(d=2\) with \(\mathbf F\) fixed, and the paper's loss leaves on its own the winding-three map that traps the composer's. In the maze, with networks trained by the paper's rule, the reader settles into the same smooth modes ({{l_span_min}} to {{l_span_max}} of its span), while the policies read from the trained \(\mathbf F\) stay behind those of the exact one ({{l_on_large}} against {{on_large}} of the starts on the goal at \(d={{d_large}}\), after an eighth of the paper's training length).</p>
 </header>
 
 <div class="table-wrap"><table>
@@ -130,7 +130,7 @@ figure.widget .readout{font-size:.95rem;margin:6px 0 0}
 <li><strong>Networks.</strong> Both are networks with three hidden layers of 256 units. \(\mathbf F\) reads the state and the code and returns one vector per action (actions are discrete throughout); \(\mathbf B\) reads the state, or a chosen part of it.</li>
 </ul>
 <p>What is proved about the result: at a minimum of the loss for one code, \(\mathbf F\) is the itinerary of \(\mathbf B\) and \(\mathbf B\) is its mirror image for \(\mathbf F\), the conditions of a singular value decomposition (their Theorem 13); and if \(\mathbf F^\top\mathbf B\) is within \(\varepsilon\) of the true table, the policy loses at most \(3\varepsilon\,\Vert r\Vert_\infty/(1-\gamma)\) in value (their Theorem 8). What is not proved: that training gets there, and which \(d\) directions a \(\mathbf B\) shared by all policies keeps. The authors expect smooth ones ("presumably, \(\mathbf F\) and \(\mathbf B\) will learn spatially smooth rewards first").</p>
-<p>The two examples below take a shortcut that Theorem 14 covers. \(\mathbf B\) is set by hand to the smoothest modes of the random walker, and \(\mathbf F\) is computed exactly for each code by dynamic programming on the stored transitions. The end of section 4 trains both with the paper's rule and compares.</p>
+<p>The two examples below take a shortcut that Theorem 14 covers. \(\mathbf B\) is set by hand to the smoothest modes of the random walker, and \(\mathbf F\) is computed exactly for each code by dynamic programming on the stored transitions. Section 4 trains both with the paper's rule on the ring, and the end of section 5 does so on the maze.</p>
 </section>
 
 <section>
@@ -230,7 +230,154 @@ figure.widget .readout{font-size:.95rem;margin:6px 0 0}
 </section>
 
 <section>
-<h2>4. A harder example: four rooms</h2>
+<h2>4. Watching \(\mathbf F\), \(\mathbf B\) and \(\mathbf z\) being learned</h2>
+<p>Section 3 set \(\mathbf B\) by hand and computed \(\mathbf F\) exactly. Here both are networks, trained from scratch on the same ring with the loss of section 2 and the paper's architecture and settings, for {{rl_steps}} gradient steps. One setting is changed: the temperature of the soft argmax that picks the action in the target. The paper sets it to 200 for values on the scale of its maze; differences between actions on the ring are about four times smaller, so the run shown uses 50. Further runs go down to a hard argmax; from 200 to 5 the temperature makes little difference, close to the hard argmax it decides whether the policies become right (see below).</p>
+<p>The code has \(d=3\) numbers. One of them goes to the constant function: every start spends the same total discounted time, \(1/(1-\gamma)\), so the constant is the leading direction of every table of futures, and the trained reader keeps it. It adds the same amount to the value of every action and does not steer. The other two numbers hold the map, which can therefore be drawn in a plane. With \(d=2\), the closed form of section 3, the trained reader keeps the constant and a single harmonic, which puts the sites on a line instead of a circle, and the learner takes a shortest route for {{rl_d2}} of the (goal, start) pairs.</p>
+
+<h3>What an update does to each object</h3>
+<p>Take the slow copies equal to the trained functions and \(\mathbf B\) normalized. The gradient of the loss then moves each function toward a target made of the other:</p>
+\[\mathbf F(s,a,\mathbf z)\ \to\ \mathbf B(s)+\gamma\,\mathbf F\big(s^+,\pi_{\mathbf z}(s^+),\mathbf z\big),\qquad \mathbf B(s)\ \to\ \mathbf C^{-1}\,\mathbb E_{a,\mathbf z}\big[\mathbf F(s,a,\mathbf z)\big],\qquad \mathbf C=\mathbb E\big[\mathbf F(s,a,\mathbf z)\,\mathbf B(s)^\top\big].\]
+<ul>
+<li><strong>\(\mathbf F\) follows \(\mathbf B\).</strong> An itinerary is the address of the current state plus the discounted itinerary from the next one: the sweep of section 3, one sample at a time, except that the next move is not the best one but an average over the moves, weighted by a soft argmax of their values.</li>
+<li><strong>\(\mathbf B\) follows \(\mathbf F\).</strong> The address of a state is pulled toward the itinerary that starts there, which is the discounted average of the addresses that come after it. Repeated, this smooths the addresses along paths. It is subspace iteration on the table of futures, and it ends in the table's slowest directions: the constant and the first harmonic pair. That is the paper's "smooth first".</li>
+<li><strong>\(\mathbf z\) is not learned.</strong> The code of a goal \(g\) is its address, \(\mathbf z_g=\mathbb E_\rho[r\,\mathbf B]=\mathbf B(g)/K\), and it moves with \(\mathbf B\). (The network is given it squashed to the range of the codes it was trained on, \(\mathbf z/\sqrt{1+\Vert\mathbf z\Vert^2/d}\).)</li>
+<li><strong>The policy comes last.</strong> It takes the action whose itinerary points most along \(\mathbf z_g\), so it is right only once the addresses are in ring order and the itineraries have caught up with them.</li>
+</ul>
+
+<figure class="widget" id="learnBlock">
+<div class="controls">
+<span><button id="rlFresh" type="button">Fresh start</button> <button id="rlAlias" type="button">Aliased start</button></span>
+<label>Training step <input id="rlK" type="range" min="0" max="1" step="1" value="0"> <output id="rlKv">0</output></label>
+<button id="rlPlay" type="button">Play</button>
+</div>
+<svg id="rlSvg" viewBox="0 0 720 600" role="img" aria-label="Six panels for one snapshot of training: the addresses of the sites as points in the plane with the code of the goal as an arrow; the itineraries of the chosen actions as points in the plane; the ring with the policy as arrows; the learned and the exact table of futures as heat maps; and the learning curve."></svg>
+<p class="readout" id="rlRead"></p>
+<script type="application/json" id="rlData">{{ring_learning_data}}</script>
+<script>
+(function () {
+  const NS = 'http://www.w3.org/2000/svg', ACT = [0, -1, 1];
+  let runs, K, GAMMA, run = 'fresh', k = 0, goal = 8, timer = null;
+  function int8(b64) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return new Int8Array(u8.buffer); }
+  function el(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const key in attrs) e.setAttribute(key, attrs[key]); parent.appendChild(e); return e; }
+  function text(parent, x, y, s, anchor) { el('text', {x: x, y: y, 'text-anchor': anchor || 'start'}, parent).textContent = s; }
+  const hue = s => 'hsl(' + Math.round(360 * s / K) + ', 70%, 50%)';
+  const nxt = (s, a) => (s + ACT[a] + K) % K, R = () => runs[run];
+  const vec = (q, o, sc, d) => Array.from({length: d}, (_, j) => q[o + j] * sc), dot = (u, v) => u.reduce((s, x, j) => s + x * v[j], 0);
+  const addr = (i, s) => vec(R().B, (i * K + s) * R().d, R().Bs[i], R().d);                  // B(s), all d numbers
+  const itin = (i, g, s) => vec(R().F, ((i * K + g) * K + s) * R().d, R().Fs[i], R().d);     // F(s, pi(s), z_g)
+  const act = (i, g, s) => +R().pi[(i * K + g) * K + s];
+  const proj = (i, v) => [0, 1].map(c => v.reduce((s, x, j) => s + x * R().U[i][j][c], 0));   // coordinates in the drawing plane
+  function code(i, g) { const b = addr(i, g), n = Math.sqrt(1 + dot(b, b) / b.length); return b.map(x => x / n); }
+  function exact(i, g) {   // K M(s, pi(s), s'): discounted visits after starting at s, as a share of how common s' is (rho = 1/K)
+    let M = Array.from({length: K}, (_, s) => Array.from({length: K}, (_, t) => (s === t ? K : 0)));
+    for (let it = 0; it < 500; it++) M = M.map((_, s) => { const n = nxt(s, act(i, g, s)); return M[n].map((v, t) => (s === t ? K : 0) + GAMMA * v); });
+    return M;
+  }
+  function color(t) { const c = t >= 0 ? 'var(--pos)' : 'var(--neg)'; return 'color-mix(in srgb, ' + c + ' ' + Math.round(100 * Math.min(1, Math.sqrt(Math.abs(t)))) + '%, var(--zero))'; }
+  function heat(svg, x0, y0, size, M, title) {
+    const top = Math.max(1e-12, ...M.flat().map(Math.abs)), c = size / K;
+    M.forEach((row, s) => row.forEach((v, t) => { el('rect', {x: x0 + t * c, y: y0 + s * c, width: c + 0.3, height: c + 0.3}, svg).style.fill = color(v / top); }));
+    el('rect', {x: x0, y: y0, width: size, height: size, class: 'faint'}, svg);
+    el('line', {x1: x0 + (goal + 0.5) * c, y1: y0 + size + 2, x2: x0 + (goal + 0.5) * c, y2: y0 + size + 8, class: 'ink', 'stroke-width': 2}, svg);
+    text(svg, x0, y0 - 8, title); text(svg, x0 + size / 2, y0 + size + 20, 'where the time is spent, s′', 'middle');
+    const ly = el('text', {x: x0 - 8, y: y0 + size / 2, 'text-anchor': 'middle', transform: 'rotate(-90 ' + (x0 - 8) + ' ' + (y0 + size / 2) + ')'}, svg); ly.textContent = 'start s';
+  }
+  function plane(svg, cx, cy, rad, scale, pts, z, title, withRing) {
+    el('line', {x1: cx - rad, y1: cy, x2: cx + rad, y2: cy, class: 'faint'}, svg); el('line', {x1: cx, y1: cy - rad, x2: cx, y2: cy + rad, class: 'faint'}, svg);
+    const P = p => [cx + rad * p[0] / scale, cy - rad * p[1] / scale];
+    if (withRing) el('polyline', {points: [...pts, pts[0]].map(p => P(p).join(',')).join(' '), class: 'faint'}, svg);
+    pts.forEach((p, s) => { const [x, y] = P(p), c = el('circle', {cx: x, cy: y, r: s === goal ? 6 : 4.5, class: 'site' + (s === goal ? ' goal' : '')}, svg); c.style.fill = hue(s); });
+    const n = Math.hypot(z[0], z[1]);
+    if (n > 1e-9) { const [x, y] = withRing ? P(z) : [cx + 0.9 * rad * z[0] / n, cy - 0.9 * rad * z[1] / n]; if (!withRing) el('line', {x1: 2 * cx - x, y1: 2 * cy - y, x2: x, y2: y, class: 'faint', 'stroke-dasharray': '4 3'}, svg); el('line', {x1: cx, y1: cy, x2: x, y2: y, class: 'code', 'marker-end': 'url(#rlCode)'}, svg); }
+    text(svg, cx - rad, 18, title);
+  }
+  function draw() {
+    const svg = document.getElementById('rlSvg'); while (svg.firstChild) svg.removeChild(svg.firstChild);
+    const r = R(), step = r.steps[k], defs = el('defs', {}, svg);
+    el('path', {d: 'M0,0 L8,3 L0,6 z', class: 'codefill'}, el('marker', {id: 'rlCode', viewBox: '0 0 8 6', markerWidth: 12, markerHeight: 9, refX: 7, refY: 3, orient: 'auto', markerUnits: 'userSpaceOnUse'}, defs));
+    el('path', {d: 'M0,0 L8,3 L0,6 z', class: 'inkfill'}, el('marker', {id: 'rlHead', viewBox: '0 0 8 6', markerWidth: 8, markerHeight: 6, refX: 7, refY: 3, orient: 'auto', markerUnits: 'userSpaceOnUse'}, defs));
+    const Bk = Array.from({length: K}, (_, s) => addr(k, s)), z = code(k, goal), Fk = Array.from({length: K}, (_, s) => itin(k, goal, s));
+    plane(svg, 120, 150, 105, r.Bmax, Bk.map(b => proj(k, b)), proj(k, z), 'Addresses B(s), code z of the goal', true);
+    plane(svg, 360, 150, 105, r.Fmax, Fk.map(f => proj(k, f)), proj(k, z), 'Itineraries F(s, π(s), z)', false);
+    // ring with the policy
+    const cx = 600, cy = 150, Rr = 78, pos = (s, rad) => [cx + rad * Math.sin(2 * Math.PI * s / K), cy - rad * Math.cos(2 * Math.PI * s / K)];
+    text(svg, cx - 105, 18, 'Policy for this goal (click a site)');
+    let good = 0;
+    for (let s = 0; s < K; s++) {
+      const [x, y] = pos(s, Rr), c = el('circle', {cx: x, cy: y, r: 7, class: 'site' + (s === goal ? ' goal' : '')}, svg); c.style.fill = hue(s);
+      c.addEventListener('click', () => { goal = s; draw(); });
+      const a = act(k, goal, s), d = Math.min((s - goal + K) % K, (goal - s + K) % K);
+      let u = s, n = 0; while (u !== goal && n < K) { u = nxt(u, act(k, goal, u)); n++; }
+      if (u === goal && n === d && act(k, goal, goal) === 0) good++;
+      if (a === 0) { const [px, py] = pos(s, Rr + 19); el('circle', {cx: px, cy: py, r: 2.5, class: 'inkfill'}, svg); }
+      else { const h = 0.07 * ACT[a] * K / (2 * Math.PI), [x1, y1] = pos(s - h, Rr + 19), [x2, y2] = pos(s + h, Rr + 19); el('line', {x1: x1, y1: y1, x2: x2, y2: y2, class: 'ink', 'stroke-width': 1.5, 'marker-end': 'url(#rlHead)'}, svg); }
+    }
+    text(svg, cx, cy + 4, 'goal ' + goal, 'middle');
+    // tables of futures
+    heat(svg, 40, 330, 190, Fk.map(f => Bk.map(b => dot(f, b))), 'Learned F(s, π(s), z)ᵀB(s′)');
+    heat(svg, 280, 330, 190, exact(k, goal), 'Exact table of futures M(s, π(s), s′)/ρ');
+    // learning curve
+    const x0 = 515, x1 = 705, yb = 520, h = 190, lx = st => x0 + (x1 - x0) * (Math.log10(Math.max(st, 100)) - 2) / (Math.log10(r.steps[r.steps.length - 1]) - 2), ly = v => yb - h * v;
+    text(svg, x0, 322, 'Learning curve');
+    el('line', {x1: x0, y1: yb, x2: x1, y2: yb, class: 'faint'}, svg); el('line', {x1: x0, y1: yb, x2: x0, y2: yb - h, class: 'faint'}, svg);
+    [[0, '0'], [1, '1']].forEach(([v, s]) => text(svg, x0 - 5, ly(v) + 4, s, 'end'));
+    [[100, '100'], [1000, '1k'], [10000, '10k'], [100000, '100k']].forEach(([st, s]) => text(svg, lx(st), yb + 16, s, 'middle'));
+    text(svg, (x0 + x1) / 2, yb + 34, 'gradient steps', 'middle');
+    el('polyline', {points: r.curve.step.map((st, i) => lx(st) + ',' + ly(r.curve.optimal[i])).join(' '), class: 'ink', 'stroke-width': 1.5}, svg);
+    el('polyline', {points: r.curve.step.map((st, i) => lx(st) + ',' + ly(r.curve.harmonic[i])).join(' '), class: 'codeline', 'stroke-dasharray': '5 3'}, svg);
+    el('line', {x1: lx(step), y1: yb, x2: lx(step), y2: yb - h, class: 'ink', 'stroke-width': 1, 'stroke-dasharray': '2 2'}, svg);
+    el('line', {x1: x0 + 6, y1: yb - h + 8, x2: x0 + 26, y2: yb - h + 8, class: 'ink', 'stroke-width': 1.5}, svg); text(svg, x0 + 30, yb - h + 12, 'shortest routes, all goals');
+    el('line', {x1: x0 + 6, y1: yb - h + 26, x2: x0 + 26, y2: yb - h + 26, class: 'codeline', 'stroke-dasharray': '5 3'}, svg); text(svg, x0 + 30, yb - h + 30, 'B in the first harmonics');
+    document.getElementById('rlKv').textContent = step.toLocaleString('en-US');
+    const w = Math.abs(r.winding[k]);
+    document.getElementById('rlRead').textContent = 'Step ' + step.toLocaleString('en-US') + ': the route to goal ' + goal + ' is a shortest one from ' + good + ' of ' + K + ' starts; over all goals, ' + Math.round(100 * r.optimal[k]) + '% of the (goal, start) pairs have one. ' + (w === 0 ? 'The addresses do not go around their middle.' : 'The addresses go ' + (w === 1 ? 'once' : w + ' times') + ' around their middle.');
+  }
+  function setRun(name) { run = name; const sl = document.getElementById('rlK'); sl.max = R().steps.length - 1; k = Math.min(k, R().steps.length - 1); sl.value = k; draw(); }
+  function start() {
+    const block = document.getElementById('learnBlock'); if (!block || block.closest('[data-ol-embed-hidden]')) return;
+    const data = JSON.parse(document.getElementById('rlData').textContent); K = data.K; GAMMA = data.gamma; runs = {};
+    for (const name in data.runs) { const d = data.runs[name]; runs[name] = Object.assign({}, d, {B: int8(d.B), F: int8(d.F)}); }
+    document.getElementById('rlK').addEventListener('input', e => { k = +e.target.value; draw(); });
+    document.getElementById('rlFresh').addEventListener('click', () => setRun('fresh'));
+    document.getElementById('rlAlias').addEventListener('click', () => setRun('alias'));
+    document.getElementById('rlPlay').addEventListener('click', e => {
+      if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'Play'; return; }
+      e.target.textContent = 'Pause'; if (k === R().steps.length - 1) k = 0;
+      timer = setInterval(() => { k++; document.getElementById('rlK').value = k; draw(); if (k >= R().steps.length - 1) { clearInterval(timer); timer = null; e.target.textContent = 'Play'; } }, 700);
+    });
+    setRun('fresh');
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+<figcaption><strong>The addresses unfold into the ring in its own order, the code of a goal is that goal's address, and each itinerary lies near the address of its start, so that its value along the code falls off with the distance from the goal.</strong> One snapshot of training, chosen with the slider. Top left: the addresses \(\mathbf B(s)\), drawn in their leading plane and joined in ring order (the third number, nearly the same for every site, is left out), and the code \(\mathbf z\) of the goal (orange arrow). Top middle: for the same code, the itinerary \(\mathbf F(s,\pi_{\mathbf z}(s),\mathbf z)\) of the action taken from every site; the dashed line is the direction of \(\mathbf z\), and the further along it a point lies, the higher its value. Top right: the policy for this goal; click a site to make it the goal. A site has the same color in all three panels. Bottom: the learned \(\mathbf F^\top\mathbf B\) next to the exact table of futures \(M^{\pi}/\rho\) of the same policy (rows: start; columns: where the time is spent; each scaled to its largest entry on a square-root scale; the tick marks the goal), and the learning curves with the current step dashed. Aliased start: \(\mathbf B\) first fitted to the winding-three map of our ring note, then \(\mathbf F\) trained alone before \(\mathbf B\) may move.</figcaption>
+</figure>
+
+<ul>
+<li><strong>The map forms first, the policy after it.</strong> The addresses start as a small random cloud and spread within a few thousand steps into a loop. From step {{rl_wind_from}} on it goes once around its middle, but it is crumpled: some neighbors sit almost on top of each other, others far apart. It then rounds out slowly. Half of the centered variance of \(\mathbf B\) lies in the first harmonic pair at step {{rl_h50}}, nine tenths at step {{rl_h90}}. While the circle is uneven, the address of a goal points at a neighbor about as much as at the goal, and the policies stop a few sites short; \(\mathbf F\) computed exactly on the same addresses does no better. Shortest routes become common only once the circle is nearly round: {{rl_opt_100k}} of the (goal, start) pairs at step 100,000, {{rl_opt_150k}} at 150,000 and {{rl_opt_200k}} at 200,000.</li>
+<li><strong>The code is never trained.</strong> \(\mathbf z_g\) is the goal's address, so the orange arrow follows the goal's dot through every snapshot. A goal is badly coded exactly when its address is badly placed.</li>
+<li><strong>The itineraries are those of the random walker.</strong> The values of the three moves differ by a few units, so the soft argmax of the target gives each a weight close to a third (the largest is {{rl_wmax}} in the median), and the target averages over the next move almost as the walker does. \(\mathbf F\) therefore learns the walker's itineraries after the chosen first move: at the last step they agree with the walker's itineraries computed exactly on the trained addresses to a cosine of {{rl_cos_walker}}, against {{rl_cos_greedy}} for the itineraries of the policy that is actually followed. A walker spends most of its discounted time near its start, so each itinerary lies near the address of its start, and the middle panel is a copy of the left one. Its projection on \(\mathbf z\), the value, is largest at the goal and falls off with the distance from it once the map is round. Taking the best move on these values is one step of policy improvement on the walker, and on a ring that one step already gives the shortest route.</li>
+<li><strong>The learned table of futures is therefore blurred; the policy is not.</strong> With the constant and two numbers for the map, \(\mathbf F^\top\mathbf B\) is, for every start, a constant plus a single cosine over the ring, peaked near the start: the walker's table seen through three numbers. The exact table of the policy that is followed has a sharp column at the goal, where that policy stays. The policy needs only the ranking of the moves, and the walker ranks them right.</li>
+<li><strong>The target has to be soft; how soft matters little.</strong> The sharper the soft argmax, the more the target follows the policy instead of the walker, and the more \(\mathbf F\) has to change with the code. At a fixed start and move, the learned itineraries of different goals differ by {{rl_codedep}} of their size at temperatures 200, 50, 15, 5 and 1 and with a hard argmax. From 200 down to 5 every run ends on shortest routes for all pairs and has nine tenths of them from a step between {{rl_soft_opt90_min}} and {{rl_soft_opt90_max}}, no wider a spread than between two seeds at 50 ({{rl_opt90_from}} and {{rl_s1_opt90}}). At temperature 1 the share climbs to {{rl_t1_best}} and falls back to {{rl_t1_final}}; with a hard argmax it stays at {{rl_greedy_final}}. In both the reader is the same circle, and \(\mathbf F\) computed exactly on it gives {{rl_t1_exact}} and {{rl_greedy_exact}}: the map is right and the trained planner is not. A target that evaluates the walker asks \(\mathbf F\) for one itinerary per start and move, the same for every code. A target that evaluates the greedy policy asks for a different itinerary for every code, which jumps wherever the policy switches and moves whenever \(\mathbf F\) does.</li>
+</ul>
+
+<figure class="wide"><img src="figures/fb-ring-learning.svg" alt="Top two rows: the addresses of the ring's sites in their plane at seven training steps, for the fresh and the aliased start. Bottom: the share of (goal, start) pairs on a shortest route and the share of B in the first harmonic pair against gradient steps, for several runs.">
+<figcaption><strong>The trained reader becomes the circle of the closed form at every temperature; the policies become exact only after it is round, and only if the target is soft.</strong> Top: the addresses \(\mathbf B(s)\) in their plane at a few steps of training, for the run of the widget (fresh start) and for a start at the winding-three map; colors as in the widget. Bottom: the share of (goal, start) pairs on a shortest route, and the share of the centered \(\mathbf B\) in the first harmonic pair, against gradient steps, for every run, colored by the temperature of the target from soft (yellow) to a hard argmax (dark purple): a second seed (dash-dotted), the aliased starts (dashed), and \(d=2\) (gray, dotted).</figcaption></figure>
+
+<h3>This is our cyclic composer</h3>
+<p>Our cyclic composer (<code>tex/practice_loop_ring.tex</code>) is this ring at \(d=2\), with \(\mathbf F\) fixed. Its states have unit embeddings \(\mathbf u_s=(\cos\theta_s,\sin\theta_s)\), and it moves forward with probability \(\sigma[\beta\det(\mathbf u_s,\mathbf u_g)]\). Put \(\mathbf B(s)=\mathbf u_s\), let the code of the goal be its address, \(\mathbf z=\mathbf u_g\), and take the one-step itinerary of section 3, \(\mathbf F(s,\pm)=\mathbf B(s\pm1)\). A soft argmax over the two moves at inverse temperature \(\lambda\) then has the logit</p>
+\[\lambda\big[\mathbf F(s,+)-\mathbf F(s,-)\big]^\top\mathbf z=\lambda\,(\mathbf u_{s+1}-\mathbf u_{s-1})^\top\mathbf u_g=2\lambda\sin\tfrac{2\pi}{K}\,(\mathbf R\,\mathbf u_s)^\top\mathbf u_g=2\lambda\sin\tfrac{2\pi}{K}\,\det(\mathbf u_s,\mathbf u_g),\]
+<p>with \(\mathbf R\) the rotation by a right angle. This is the composer's policy, with \(\beta=2\lambda\sin(2\pi/K)\). The two differ in what is learned, and from what.</p>
+<ul>
+<li><strong>The composer has no \(\mathbf F\) to learn.</strong> Its itinerary is a fixed quarter turn, \(\mathbf F(s,\pm)-\mathbf B(s)\propto\pm\mathbf R\,\mathbf u_s\), so the embedding has to be laid out such that the world's moves agree with it: in ring order and with the right handedness (the reflection control of the note). FB reads from the transitions where each move leads, whatever the addresses.</li>
+<li><strong>The embedding is shaped by different losses.</strong> The composer first fits an atomic inverse loss, which wants neighbors a quarter turn apart and has the winding-three map as a global minimum, and then practices: a policy gradient on its own routes, with the learned transition table as the judge. FB's loss wants neighbors close together. Under the walker's policy it is the slow-feature objective that the note reports as "a successful original-data bypass".</li>
+<li><strong>The winding-three map traps only the composer's loss.</strong> Started from it, with \(\mathbf F\) first trained alone for {{rl_warmup}} steps, FB's loss leaves it by itself. The share of \(\mathbf B\) in the first harmonic pair, zero to rounding at the start, grows by a factor \(e\) every {{rl_alias_efold}} steps, the mark of an unstable fixed point; the addresses go once around from step {{rl_alias_escape}} on, and the shortest routes reach {{rl_alias_final}} by step {{rl_alias_steps}} (aliased start in the widget). For FB's loss the map is a saddle; for the composer's atomic loss it is a global minimum, which only practice with verdicts left.</li>
+</ul>
+<p>In the terms of our note, then, the paper is the bypass with a learned planner \(\mathbf F\) on top. It needs no practice with verdicts, because its loss already prefers the smooth map.</p>
+</section>
+
+<section>
+<h2>5. A harder example: four rooms</h2>
 <p>The world is a grid of 11 by 11 cells with a cross of walls and four doors, {{maze_cells}} free cells in all, like the paper's "discrete maze". There are five actions (stay and the four directions), a move into a wall stays in place, the data are again the steps of a random walker, and \(\gamma={{gamma}}\). The longest shortest route is {{maze_longest}} steps. The reader is the \(d\) smoothest modes of the walker, without the constant one, which adds the same to every action.</p>
 
 <figure class="wide"><img src="figures/fb-maze-reader.svg" alt="Six maps of the maze, one for each of the first six components of the reader. The first three are nearly constant within each room and differ between rooms; the next three vary within the rooms.">
@@ -270,7 +417,7 @@ figure.widget .readout{font-size:.95rem;margin:6px 0 0}
 </section>
 
 <section>
-<h2>5. The paper's experiments, and what they show</h2>
+<h2>6. The paper's experiments, and what they show</h2>
 <div class="table-wrap"><table>
 <thead><tr><th>Environment</th><th>State given to \(\mathbf F\)</th><th>What \(\mathbf B\) reads</th><th>Result as reported</th></tr></thead>
 <tbody>
@@ -289,17 +436,17 @@ figure.widget .readout{font-size:.95rem;margin:6px 0 0}
 </ul>
 <h3>What it does not show</h3>
 <ul>
-<li><strong>A guarantee that training finds a good solution.</strong> Of the hand-built solutions the authors write: "Unfortunately, we are not able to show that the learning algorithm reaches such a solution." Which directions \(\mathbf B\) keeps is an expectation in the paper; the trained run of section 4 agrees with it.</li>
+<li><strong>A guarantee that training finds a good solution.</strong> Of the hand-built solutions the authors write: "Unfortunately, we are not able to show that the learning algorithm reaches such a solution." Which directions \(\mathbf B\) keeps is an expectation in the paper; the trained runs of sections 4 and 5 agree with it.</li>
 <li><strong>A free lunch.</strong> Exactness for every reward is guaranteed only with as many numbers as state-action pairs. Sharp rewards need large \(d\): every mode for the closed door above.</li>
 <li><strong>Exploration.</strong> The data must cover the states (\(\rho>0\) everywhere); in the mazes a random policy does that.</li>
 <li><strong>Learning what to read.</strong> In the two harder environments \(\mathbf B\) is given the two or three numbers that matter (the gripper's or the agent's position).</li>
 </ul>
 <h3>Relation to our specification</h3>
-<p>In our terms \(\mathbf B\) is a reader, \(\pi_{\mathbf z}\) a writer, and the sweeps over stored transitions are Practice: generation gets better without new data, as pure computation. Three things keep the paper under related work (the entry is in <code>tex/notes/related_work.tex</code>). The checker is the stored one-step transition, which is given and never wrong, so the learner plays against a fixed verifier. The source of a transition does not matter, so own samples are worth no more than anyone's. And the world is fully observed: there is no hidden cause to infer, and the horizon stands where our spec has depth.</p>
+<p>In our terms \(\mathbf B\) is a reader, \(\pi_{\mathbf z}\) a writer, and the sweeps over stored transitions are Practice: generation gets better without new data, as pure computation. Three things keep the paper under related work (the entry is in <code>tex/notes/related_work.tex</code>). Our own cyclic composer is the paper's ring at \(d=2\) with a fixed \(\mathbf F\) (section 4). The checker is the stored one-step transition, which is given and never wrong, so the learner plays against a fixed verifier. The source of a transition does not matter, so own samples are worth no more than anyone's. And the world is fully observed: there is no hidden cause to infer, and the horizon stands where our spec has depth.</p>
 </section>
 
 <footer>
-<p>Code: <code>experiments/fb_ring_toy.py</code>, <code>experiments/fb_maze_toy.py</code>, <code>experiments/fb_learned.py</code>, <code>experiments/fb_learned_figure.py</code>; this page is built by <code>experiments/fb_guide_page.py</code> from <code>experiments/fb_guide_page.html</code>. Numbers: <code>reports/fb-ring-toy.json</code>, <code>reports/fb-maze-toy.json</code>, <code>reports/fb-learned.json</code>; the training runs are in <code>/nfs/gatsbystor/jbauer/generative-learning/results/fb_guide/</code>.</p>
+<p>Code: <code>experiments/fb_ring_toy.py</code>, <code>experiments/fb_ring_learning.py</code>, <code>experiments/fb_ring_learning_figure.py</code>, <code>experiments/fb_maze_toy.py</code>, <code>experiments/fb_learned.py</code>, <code>experiments/fb_learned_figure.py</code>; this page is built by <code>experiments/fb_guide_page.py</code> from <code>experiments/fb_guide_page.html</code>. Numbers: <code>reports/fb-ring-toy.json</code>, <code>reports/fb-ring-learning.json</code>, <code>reports/fb-maze-toy.json</code>, <code>reports/fb-learned.json</code>; the training runs are in <code>/nfs/gatsbystor/jbauer/generative-learning/results/fb_guide/</code> (the ring's in <code>ring_learning/</code>).</p>
 </footer>
 </article>
 </main>

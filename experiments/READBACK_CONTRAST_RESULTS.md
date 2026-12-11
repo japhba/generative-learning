@@ -1,6 +1,6 @@
 # Read-back contrast on the noisy Z_3 tree: results
 
-11 Dec 2026. Protocol (written before the runs, with nine dated additions): `experiments/READBACK_CONTRAST_PROTOCOL.md`.
+11 Dec 2026. Protocol (written before the runs, with ten dated additions): `experiments/READBACK_CONTRAST_PROTOCOL.md`.
 Scripts: `experiments/readback_contrast.py` (runs), `readback_contrast_gradient.py` (direction of the update),
 `readback_contrast_theory.py` (rate law), `readback_contrast_verdicts.py` (this table), `readback_contrast_figure.py`
 (figures, `numbers.json`), `readback_contrast_own_reading.py` and `readback_contrast_hebb_diag.py` (two checks after the runs). Data: `/nfs/gatsbystor/jbauer/generative-learning/results/readback_contrast/`.
@@ -96,8 +96,23 @@ runs `cws_sym` on its own samples alongside; it is scored at the same counts.
 | X1 | late checkpoint: lowest loss at least 0.25, above 1 nat at the end in at least 75 %; the twin itself within 0.03 of `cws_sym` (0.167) | held: lowest 0.501 after 45,000 samples, 6.67 nats at the end (32/32 above 1 nat); twin 0.169. Token rows of the learner spread from 0.035 to 0.18 |
 | X2 | blank start, own half replaced by the twin's samples: the learner is carried along at first (median loss below 1.0 at some count) but ends above 0.13 and above the own arm's median (0.044) in at least 75 %; the twin within 0.02 of 0.044 | **failed in its first clause**: the learner is never carried along. Lowest median loss 3.57 after 0.27M samples (per seed 2.9 to 4.2), 13.3 nats at the end (16/16 above the own arm; least 10.1); rules 0.61, 0.17, -0.01. The twin itself: 0.042 |
 
+Run N (tenth addition): does the gain need depth? Trees of one and two levels from a blank start, with the learner, rates
+and counts of runs B and B4 (16 seeds, 16,384,000 samples; `B1_mix.jsonl`, `B2_mix.jsonl`). Before the run, by enumeration of
+the 27 strings of depth 1: the tied reader is the writer's posterior (difference 3e-16) and the own-sample term has zero mean (3e-17).
+| | prediction | outcome |
+|---|---|---|
+| N1a | depth 1: every arm ends below 0.005 nats at every own share | held: `em` 0.00006, `ws` 0.00019, `cws` 0.0002 to 0.0005, `cws_sym` 0.00015 to 0.0005 (start 0.595) |
+| N1b | depth 1: no own share of `cws` ends more than 0.001 nats below `em`; expected order: `em` lowest, own shares above it by the variance of the step, 1/(1 - f) + 1/f | held: `em` is lowest; `cws` ends 8.9, 4.1, 4.1, 5.5 and 9.1 times higher at shares 1/8 to 7/8 (variance factors 9.1, 5.3, 4, 5.3, 9.1) |
+| N1c | depth 1 (unsure): `cws` at f = 1/2 falls below 0.06 nats within a factor 1.6 of `em` | held: both at the same evaluation, 152,576 samples, as `cws` at every other share; `ws` at 403,456 |
+| N1d | depth 1 (unsure): `cws_sym` ends within 0.002 nats of `cws` at every share | held: largest difference 0.0001 |
+| N2a | depth 2, teacher strings only (`em`, `ws`): level-2 rule at 0.55 to 0.68 of the world's (stall law 0.615), loss 0.05 to 0.12 nats (estimate 0.08) | held: rule 0.611 and 0.618 (every seed 0.60 to 0.64); loss 0.086 and 0.098 |
+| N2b | depth 2 at f = 1/2: `cws` and `cws_sym` write level 2 above 0.85 in at least 14 of 16 seeds and end below 0.03 nats | held: 16 of 16 each (medians 0.993 and 0.992, every seed at least 0.98); loss 0.0082 and 0.0094 |
+| N2c | depth 2: every own share of `cws` ends below `em` | held: 0.015, 0.010, 0.008, 0.011, 0.013 against 0.086 (`cws_sym`: 0.017, 0.012, 0.009, 0.011, 0.017) |
+| N2d | gain of half own samples at the end, `em` minus `cws`, ordered with depth: abs(gain(1)) <= 0.001 < gain(2) < 0.2 < gain(3) < gain(4) | held: -0.0002, 0.078, 0.489, 1.926 nats (depth 4 against `ws`) |
+| kill N | at depth 1 an own share ends more than 0.005 nats below `em`, or `cws` at f = 1/2 is more than a factor 2 earlier | not triggered |
+
 Failed: C2, C4, C8 (one number), R1 (narrowly), T2 (band edge; its substance held), D5 (one loss), I2 (share of seeds), and the
-three predictions for `cws_hebb` (Y1, Y3, Y4), and X2 (first clause; own against twin came out stronger than predicted): 11 of 44.
+three predictions for `cws_hebb` (Y1, Y3, Y4), and X2 (first clause; own against twin came out stronger than predicted): 11 of 52.
 
 ## What the runs show
 
@@ -163,6 +178,17 @@ three predictions for `cws_hebb` (Y1, Y3, Y4), and X2 (first clause; own against
    information 0.065 to 0.135 nats, log score -0.95 to -1.11). Where the level was not read (early checkpoint, level
    3): 0.017 to 0.380, 0.001 to 0.135 nats, -1.24 to -1.10. Depth 4, level 4: 0.003 to 0.126, 0.0004 to 0.016 nats,
    log score -1.25 to -1.64. Frozen reader and classic wake-sleep: no change.
+9. **Depth (run N, `readback_depth`).** With one level the one-pass reader is the writer's posterior, the own-sample
+   term has zero mean, and Practice is the likelihood gradient plus noise. Measured: the loss falls below a tenth of
+   its start at the same count for every own share from 0 to 7/8 (152,576 samples, reader tied) and ends 4 to 9 times
+   higher with own samples than without (0.0002 to 0.0005 against 0.00006 nats), as the variance of the step says.
+   Classic wake-sleep needs 2.6 times as many samples there (403,456): its reader has to be taught first.
+   With two levels, teacher strings alone stop with the top rule at 0.61 of the world's, the value of the stall law,
+   and 0.086 nats; every own share from 1/8 to 7/8 writes it to 0.99 and ends at 0.008 to 0.015 nats. The top rule
+   also starts a little earlier with own samples (0.31 of the world's after 1.07M samples at f = 1/2, against 0.10
+   with teacher strings only and 0.00 with classic wake-sleep).
+   Half own samples at the end, against teacher strings alone, with one to four levels: 0.0002 nats worse, then 0.078,
+   0.49 and 1.93 nats better. The gain is the removal of the reader's error, and one level has none.
 
 ## Against the stored references (same checkpoints, earlier study)
 The weighted-reading arms use as many own samples for Sleep as teacher strings, so their budgets are those of `cws`.

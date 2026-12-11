@@ -158,6 +158,30 @@ def fig_mix():
     checked(fig, 'readback_mix')
 
 
+def fig_depth():
+    """Does the gain need depth? Blank start with one and two levels (runs N1, N2), and the loss at the end with one to four levels."""
+    _, N1 = load('B1_mix'); _, N2 = load('B2_mix'); _, B = load('B_mix'); _, YB = load('B_mix_sym'); _, B4 = load('B4_mix'); _, Y4 = load('B4_mix_sym')
+    fig, ax = plt.subplots(2, 2, figsize=(12.5, 9.4), constrained_layout=True); P, Q, R, S = ax.ravel()
+    arms = (('ws', 0.5, BLUE, '-', 'classic wake-sleep'), ('em', 0., BLUE, '--', 'teacher strings only, reader tied'), ('cws', 0.5, AQUA, '-', 'half own samples, read back; reader tied'), ('cws_sym', 0.5, MAGENTA, '--', 'the same with the reader on weights of its own'))
+    for arm, fr, c, ls, lab in arms:
+        sel = lambda r, fr=fr: r['f'] == fr
+        x, y = curves(N1, arm, 'loss', sel=sel); band(P, x, y, c, lab, ls)
+        x, y = curves(N2, arm, 'loss', sel=sel); band(Q, x, y, c, ls=ls)
+        x, y = curves(N2, arm, strength(2), sel=sel); band(R, x, y, c, ls=ls)
+    P.set_xscale('log'); P.set_yscale('symlog', linthresh=1e-3); P.set_yticks([0, 0.001, 0.01, 0.1, 1]); P.set_yticklabels(['0', '0.001', '0.01', '0.1', '1']); P.minorticks_off(); P.set_ylim(-0.0003, 1.2)
+    P.set_xlabel('total samples (teacher and own)'); P.set_ylabel('population loss, nats (linear below 0.001)'); P.set_title('(a) One level: own samples add noise and nothing else')
+    Q.set_xscale('log'); Q.set_yscale('log'); plain(Q, [0.01, 0.03, 0.1, 0.3, 1, 3]); Q.set_xlabel('total samples (teacher and own)'); Q.set_ylabel('population loss, nats'); Q.set_title('(b) Two levels: teacher strings alone stall')
+    law = (theory(2, A[:2])['b'][1] / A[1]) ** 3; R.axhline(1, color='0.7'); R.axhline(law, color='k', ls=':'); R.annotate('fixed point of classic wake-sleep (stall law)', (x[0], law), xytext=(2, 3), textcoords='offset points', va='bottom')
+    R.set_xscale('log'); R.set_ylim(-0.05, 1.15); R.set_xlabel('total samples (teacher and own)'); R.set_ylabel("strength of the level-2 rule written / the world's"); R.set_title('(c) Two levels: the top rule')
+    src = {'ws': (N1, N2, B, B4), 'em': (N1, N2, B, None), 'cws': (N1, N2, B, B4), 'cws_sym': (N1, N2, YB, Y4)}
+    for j, (arm, fr, c, ls, lab) in enumerate(arms):
+        d = [(k + 1, curves(rows, arm, 'loss', sel=lambda r, fr=fr: r['f'] == fr)[1][:, -1]) for k, rows in enumerate(src[arm]) if rows is not None]
+        xs = np.array([k for k, _ in d]) + 0.05 * (j - 1.5); q = np.array([np.quantile(v, (0.25, 0.5, 0.75)) for _, v in d]); S.errorbar(xs, q[:, 1], yerr=[q[:, 1] - q[:, 0], q[:, 2] - q[:, 1]], color=c, ls=ls, marker='o')
+    S.set_yscale('log'); plain(S, [0.0001, 0.001, 0.01, 0.1, 1]); S.set_ylim(2e-5, 6); S.set_xticks([1, 2, 3, 4]); S.set_xlabel('levels of the tree'); S.set_ylabel('population loss at the end, nats'); S.set_title('(d) The gain opens with depth')
+    h, l = P.get_legend_handles_labels(); fig.legend(h, l, loc='outside lower center', ncols=2)
+    checked(fig, 'readback_depth')
+
+
 def numbers():
     """The numbers quoted in the note and in READBACK_CONTRAST_RESULTS.md (means over seeds unless said otherwise)."""
     out = {}; m = lambda rows, arm, key, x=TOTAL, **kw: (lambda xy: (xy[0], xy[1].mean(0), xy[1]))(curves(rows, arm, key, x, **kw))
@@ -183,6 +207,11 @@ def numbers():
     _, YB = load('B_mix_sym'); out['Y4'] = {f'{a}|{f}': arm_summary(YB, a, 3, sel=lambda r, f=f: r['f'] == f) for a, f in sorted(set((r['arm'], r['f']) for r in YB))}
     _, YB4 = load('B4_mix_sym'); out['Y5'] = {'cws_sym': arm_summary(YB4, 'cws_sym', 4)}
     for name, key in (('S_arms_symr', 'Z1'), ('Searly_arms_E_symr', 'Z2'), ('F4_arms_symr', 'Z3')): out[key] = {'cws_sym_replay': arm_summary(load(name)[1], 'cws_sym_replay', 4 if key == 'Z3' else 3)}
+    FR = (0.125, 0.25, 0.5, 0.75, 0.875); E = lambda rows, arm, fr, key='loss': round(float(np.median(curves(rows, arm, key, sel=lambda r: r['f'] == fr)[1][:, -1])), 5)                # depth 1 and 2 (tenth addition), medians at the end
+    for name, key, D in (('B1_mix', 'N1', 1), ('B2_mix', 'N2', 2)):
+        _, rows = load(name); out[key] = dict(em=E(rows, 'em', 0.), ws=E(rows, 'ws', 0.5), cws={str(fr): E(rows, 'cws', fr) for fr in FR}, cws_sym={str(fr): E(rows, 'cws_sym', fr) for fr in FR})
+        if D == 2: out[key]['rule2'] = dict(em=E(rows, 'em', 0., strength(2)), ws=E(rows, 'ws', 0.5, strength(2)), cws=E(rows, 'cws', 0.5, strength(2)), cws_sym=E(rows, 'cws_sym', 0.5, strength(2)))
+    out['N_gain_by_depth'] = [round(out['N1']['em'] - out['N1']['cws']['0.5'], 5), round(out['N2']['em'] - out['N2']['cws']['0.5'], 5), round(E(B, 'em', 0.) - E(B, 'cws', 0.5), 5), round(E(B4, 'ws', 0.5) - E(B4, 'cws', 0.5), 5)]
     grad = [json.loads(l) for l in open(RES / 'gradient_check.jsonl')][1:]
     out['gradient'] = {f"{ck}_level{l}": {k: round(float(np.mean([r[k] for r in grad if r['ck'] == ck and r['level'] == l])), 3) for k in ('cos_ceiling', 'cos_contrast', 'cos_wake', 'cos_minus_own', 'proj_contrast', 'len_exact', 'len_own', 'len_wrote')} for ck in ('S', 'Searly', 'F4') for l in range(1, 5 if ck == 'F4' else 4)}
     for name, key in (('S_arms_r', 'old_S'), ('S_arms_rws', 'old_S_rws'), ('F4_arms', 'old_F4'), ('F4_arms_rws64', 'old_F4_rws64'), ('S_arms_early', 'old_Searly'), ('S_arms_early_rws', 'old_Searly_rws')):
@@ -193,4 +222,4 @@ def numbers():
 
 if __name__ == '__main__':
     numbers()
-    for f in (fig_mechanism, fig_sources, fig_flywheel, fig_mix): f()
+    for f in (fig_mechanism, fig_sources, fig_flywheel, fig_mix, fig_depth): f()

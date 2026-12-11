@@ -288,4 +288,42 @@ Run B4: blank start, depth 4, 16 seeds, 32,768,000 samples, arms `ws`, `cws` (f 
   If instead the learner ends within 0.02 of the own arm, own against twin does not hold from a blank start for this
   learner, and the note has to say that the own advantage is confined to Practice after Watching.
 
+## Tenth addition (17:31 UK; all earlier runs read, note written): does the gain need depth? Trees of depth 1 and 2
+- Why: the README's Setting asks that depth be a necessity. The note says that with one level the reader is exact and the
+  second phase is zero "by the identity, not run". This addition runs it, and depth 2, so that the gain can be read
+  against depth from 1 to 4 with the same learner, rates and counts (blank start; depth 3 and 4 are runs B, B4, Y4, Y5).
+- Labels: N1 and N2 (renamed from D1 and D2 at 17:32 UK, while the jobs ran and before any output was read, because run D
+  of the first registration already uses those labels; no prediction was changed). Jobs 4463266 and 4463267 (submitted
+  17:31 UK) keep the stage names D1 and D2; their output is `B1_mix.jsonl` and `B2_mix.jsonl`.
+- Seen before registering: ten batches of seed 0 at each depth (code check only, written to the scratchpad), and an exact
+  check by enumeration of the 27 strings of depth 1: the tied reader equals the posterior of the writer (difference 3e-16)
+  and the own-sample term has zero mean (3e-17) for random tables at three sharpnesses. No learning curve was seen.
+- N1 (blank start, depth 1: one group, three tokens, fidelity 0.925; seeds 0 to 15; 16,384,000 samples; arms `em`, `ws`,
+  `cws` and `cws_sym` at own shares 1/8 to 7/8).
+  The world is in the model class and the one-pass reader is exact, so `em` is the likelihood gradient and the second
+  term of `cws` adds noise and no drift. Per step the drift is the same at every share; the variance of the step is
+  1/(1 - f) + 1/f times that of `em` (4 at f = 1/2, 9.1 at f = 1/8 and 7/8).
+  - N1a: every arm ends below 0.005 nats (median) at every share; the start is at about 0.60 nats.
+  - N1b: no own share of `cws` ends more than 0.001 nats below `em`. Expected order at the end: `em` lowest, own shares
+    above it by the variance factor (unsure whether this is visible, the floor of `em` is about 2e-4 nats and the test
+    set of 16,384 strings has an error of the same order).
+  - N1c (unsure): the count at which the median loss first falls below 0.06 nats is, for `cws` at f = 1/2, within a
+    factor 1.6 of that of `em` (two evaluation points). The drift is the same; the larger noise of the own term may move
+    the escape from the flat start a little either way.
+  - N1d (unsure): `cws_sym` ends within 0.002 nats of `cws` at every share. Its reader is not exactly the posterior (the
+    per-state term is left to the bias), which matters only if rows differ in sharpness.
+- N2 (blank start, depth 2: four groups, nine tokens, fidelities 0.925 and 0.95; seeds, counts and arms as in N1).
+  - N2a (stall law): `em` and `ws` end with the level-2 rule at 0.55 to 0.68 of the world's (law: 0.851^3 = 0.615) and a
+    median loss of 0.05 to 0.12 nats. Estimate 0.08: a top table at fidelity 0.95 x 0.851 = 0.808 against 0.95 is
+    0.138 nats apart in class triples, and strings show about 0.58 of a class-level difference (ratio at a flat start,
+    (7.07 - 9 x 0.60) / 4 = 0.42 against 0.72).
+  - N2b: `cws` and `cws_sym` at f = 1/2 write the level-2 rule above 0.85 in at least 14 of 16 seeds and end below
+    0.03 nats (median).
+  - N2c: every own share of `cws` ends below `em` (median).
+  - N2d (the scan): the gain, median loss of `em` minus that of `cws` at f = 1/2 at the end, is ordered
+    |gain(1)| <= 0.001 < gain(2) < 0.2 < gain(3) = 0.49 < gain(4) = 1.93 (depth 4: `ws` minus `cws`, run B4 has no `em`).
+- Kill line N: if at depth 1 an own share of `cws` ends more than 0.005 nats below `em`, or `cws` at f = 1/2 reaches
+  0.06 nats more than a factor 2 earlier than `em`, the gain does not need depth for this learner, and the row
+  "Depth necessary" of the note becomes "no".
+
 Results of all runs: `experiments/READBACK_CONTRAST_RESULTS.md` (every prediction above marked held or failed).

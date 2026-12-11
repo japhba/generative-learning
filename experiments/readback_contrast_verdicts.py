@@ -149,6 +149,28 @@ def run_X():
     say('X2', Lb.min() < 1.0 and Lb[-1] > 0.13 and (yb[:, -1] > mo).mean() >= 0.75 and abs(np.median(yt[:, -1]) - mo) <= 0.02, f"cws_sym_twin from blank: lowest median loss {f(Lb.min())} at {xb[Lb.argmin()]:,}, {f(Lb[-1])} at {xb[-1]:,} (last count all seeds reached; mean {f(yb[:, -1].mean())}, largest {f(yb[:, -1].max())}); above the own arm's median ({f(mo)}) in {(yb[:, -1] > mo).mean():.0%}; the twin itself at {f(np.median(yt[:, -1]))}")
 
 
+def run_N():
+    """Tenth addition: trees of depth 1 and 2 from a blank start. Does the gain from own samples need depth?"""
+    _, N1 = load('B1_mix'); _, N2 = load('B2_mix'); _, B = load('B_mix'); _, B4 = load('B4_mix'); FR = (0.125, 0.25, 0.5, 0.75, 0.875); g = lambda v: f'{float(v):.4f}'
+    get = lambda rows, arm, key, fr: curves(rows, arm, key, TOTAL, sel=lambda r: r['f'] == fr); end = lambda rows, arm, key, fr: get(rows, arm, key, fr)[1][:, -1]; M = lambda rows, arm, fr, key='loss': float(np.median(end(rows, arm, key, fr)))
+    def first_below(rows, arm, fr, level):
+        x, y = get(rows, arm, 'loss', fr); m = np.median(y, 0); return int(x[np.argmax(m < level)]) if (m < level).any() else None
+    em1, ws1 = M(N1, 'em', 0.), M(N1, 'ws', 0.5); c1 = {fr: M(N1, 'cws', fr) for fr in FR}; s1 = {fr: M(N1, 'cws_sym', fr) for fr in FR}; start1 = float(np.median(get(N1, 'em', 'loss', 0.)[1][:, 0]))
+    say('N1a', max([em1, ws1, *c1.values(), *s1.values()]) < 0.005, f"depth 1, loss at the end: em {g(em1)}, ws {g(ws1)}; cws by own share " + ', '.join(f'{k}: {g(v)}' for k, v in c1.items()) + '; cws_sym ' + ', '.join(f'{k}: {g(v)}' for k, v in s1.items()) + f'; first evaluation of em at {f(start1)}')
+    say('N1b', min(c1.values()) >= em1 - 0.001, f"depth 1: lowest cws {g(min(c1.values()))} against em {g(em1)}; ratio to em by own share " + ', '.join(f'{k}: {v / em1:.1f}' for k, v in c1.items()) + ' (variance factor 9.1, 5.3, 4, 5.3, 9.1)')
+    te, tc = first_below(N1, 'em', 0., 0.06), first_below(N1, 'cws', 0.5, 0.06); tall = {fr: first_below(N1, 'cws', fr, 0.06) for fr in FR}
+    say('N1c', te is not None and tc is not None and 1 / 1.6 <= tc / te <= 1.6, f"depth 1: median loss first below 0.06 nats at {te:,} samples for em and {tc:,} for cws at f = 1/2 (ratio {tc / te:.2f}); cws by own share " + ', '.join(f'{k}: {v:,}' for k, v in tall.items()) + f"; ws {first_below(N1, 'ws', 0.5, 0.06):,}")
+    say('N1d', max(abs(s1[fr] - c1[fr]) for fr in FR) <= 0.002, f"depth 1: largest difference between cws_sym and cws at the end {g(max(abs(s1[fr] - c1[fr]) for fr in FR))}")
+    em2, ws2 = M(N2, 'em', 0.), M(N2, 'ws', 0.5); r_em, r_ws = M(N2, 'em', 0., strength(2)), M(N2, 'ws', 0.5, strength(2)); c2 = {fr: M(N2, 'cws', fr) for fr in FR}; s2 = {fr: M(N2, 'cws_sym', fr) for fr in FR}
+    say('N2a', all(0.55 <= r <= 0.68 for r in (r_em, r_ws)) and all(0.05 <= v <= 0.12 for v in (em2, ws2)), f"depth 2, teacher strings only: level-2 rule at {f(r_em)} (em), {f(r_ws)} (ws), law 0.615; loss {g(em2)} (em), {g(ws2)} (ws), estimate 0.08")
+    sh = {a: int((end(N2, a, strength(2), 0.5) > 0.85).sum()) for a in ('cws', 'cws_sym')}; n = len(end(N2, 'cws', 'loss', 0.5))
+    say('N2b', min(sh.values()) >= 14 and max(c2[0.5], s2[0.5]) < 0.03, f"depth 2 at f = 1/2: level 2 above 0.85 in {sh['cws']} (cws) and {sh['cws_sym']} (cws_sym) of {n} seeds (medians {f(M(N2, 'cws', 0.5, strength(2)))}, {f(M(N2, 'cws_sym', 0.5, strength(2)))}); loss {g(c2[0.5])}, {g(s2[0.5])}")
+    say('N2c', max(c2.values()) < em2, f"depth 2, cws by own share: " + ', '.join(f'{k}: {g(v)}' for k, v in c2.items()) + f"; cws_sym " + ', '.join(f'{k}: {g(v)}' for k, v in s2.items()) + f"; em {g(em2)}")
+    gain = [em1 - c1[0.5], em2 - c2[0.5], M(B, 'em', 0.) - M(B, 'cws', 0.5), float(np.median(curves(B4, 'ws', 'loss')[1][:, -1]) - np.median(curves(B4, 'cws', 'loss')[1][:, -1]))]
+    say('N2d', abs(gain[0]) <= 0.001 < gain[1] < 0.2 < gain[2] < gain[3], 'gain of half own samples over teacher strings only at the end, depth 1 to 4: ' + ', '.join(g(v) for v in gain) + ' nats (depth 4 against ws)')
+    say('kill N', not (min(c1.values()) < em1 - 0.005 or (tc is not None and te is not None and tc < te / 2)), f"depth 1: lowest cws {g(min(c1.values()))} against em {g(em1)}; cws at f = 1/2 below 0.06 nats at {tc:,} against {te:,}")
+
+
 if __name__ == '__main__':
-    L, Lall = run_C(); run_L(Lall); run_E(); run_D(); run_B(); run_T(); run_Y(); run_Z(); run_X()
+    L, Lall = run_C(); run_L(Lall); run_E(); run_D(); run_B(); run_T(); run_Y(); run_Z(); run_X(); run_N()
     json.dump(OUT, open(RES / 'verdicts.json', 'w'), indent=1); print(RES / 'verdicts.json'); print('failed:', [o['tag'] for o in OUT if not o['held']])

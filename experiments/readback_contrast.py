@@ -217,50 +217,61 @@ def phase2(job):
     return finish(path, st['rows'])
 
 
-MIX_ARMS = ('ws', 'em', 'cws', 'cws_sleep', 'cws_sym', 'cws_hebb', 'cws_symi', 'cws_sym_twin')
+MIX_ARMS = ('ws', 'em', 'cws', 'cws_sleep', 'cws_sym', 'cws_hebb', 'cws_symi', 'cws_sym_twin', 'exact')
 
 
 def mix(job):
     """Blank start, B samples per step, a share f of them own. `ws`: classic wake-sleep (f = 1/2, the own half for Sleep). `em`: teacher
     strings only, reader tied. `cws`: both terms, each a batch mean, reader tied. `cws_sleep`: both terms, reader by classic Sleep.
-    `cws_sym`, `cws_hebb`: both terms, the reader on weights of its own with the writer's step, from a shared start U = V (`cws_symi`: independent starts)."""
+    `cws_sym`, `cws_hebb`: both terms, the reader on weights of its own with the writer's step, from a shared start U = V (`cws_symi`: independent starts).
+    `exact`: teacher strings only, exact posterior (the likelihood gradient). `--N`: the teacher strings are a stored set of N strings, drawn
+    once per seed and shared by all arms (drawn from with replacement); `--prior_sd`: a Gaussian prior of that width on every writer logit, so
+    that the stored set has a posterior mode (per step the logits shrink by lr / (N sd^2); a reader on weights of its own shrinks with them)."""
     cfg, seed, arm, f = job; lr, Bt = cfg['lr'], cfg['B_mix']; path = os.path.join(cfg['dir'], f"state_{cfg['tag']}{cfg['suffix']}_{arm}_{f}_s{seed}.pkl")
     if (rows := done_rows(path)) is not None: return rows
     w = J.World(cfg['D'], cfg['a']); BO = int(round(f * Bt)); BT = Bt - BO
+    X = w.sample(np.random.default_rng([seed, 99]), cfg['N'])[1] if cfg['N'] else None; shrink = lr / (cfg['N'] * cfg['prior_sd'] ** 2) if cfg['N'] and cfg['prior_sd'] else 0.
 
     def init():
         rng = np.random.default_rng([seed, 700 + MIX_ARMS.index(arm), int(1000 * f)]); L = J.Learner(w, rng, homeo=cfg['homeo'])
-        if arm in ('em', 'cws'): tie(L)
+        if arm in ('em', 'cws', 'exact'): tie(L)
         if arm in ('cws_sym', 'cws_hebb', 'cws_sym_twin'): L.U = [v.copy() for v in L.V]
         st = dict(L=L, rng=rng, step=0, T=0, O=0, rows=[])
         if arm == 'cws_sym_twin': L2 = J.Learner(w, np.random.default_rng([seed, 700 + MIX_ARMS.index(arm), int(1000 * f), 1]), homeo=cfg['homeo']); L2.U = [v.copy() for v in L2.V]; st['L2'] = L2
         return st
 
-    st = resumable(path, init); L, rng = st['L'], st['rng']
-    kt, xt = w.sample(np.random.default_rng(10 ** 6), cfg['n_test']); n = cfg['p_mix'] // Bt; ev = J.eval_steps(n, 40)
+    st = resumable(path, init); L, rng = st['L'], st['rng']; teacher = lambda B: w.sample(rng, B)[1] if X is None else X[rng.integers(len(X), size=B)]
+    kt, xt = w.sample(np.random.default_rng(10 ** 6), cfg['n_test']); n = cfg['p_mix'] // Bt; ev = J.eval_steps(n, 40); pi = np.full(K, 1 / K); Xs = None if X is None else X[:4096]
+    fit = lambda M: {} if X is None else dict(train=float((J.loglik(Xs, w.G, pi, w.n) - J.loglik(Xs, M.tables(), J.softmax(M.rho), M.n)).mean()))    # the same difference on the stored strings
     for step in range(st['step'] + 1, n + 1):
-        if arm == 'ws': L.wake(w.sample(rng, BT)[1], rng, lr); k, xo = L.write(rng, BO); L.sleep(k, xo, lr)
-        elif arm == 'em': move(L, read_stats(L, w.sample(rng, BT)[1], rng), None, lr); tie(L)
+        if shrink:
+            for l in range(L.D):
+                L.V[l] *= 1 - shrink
+                if arm in ('cws_sym', 'cws_hebb', 'cws_symi', 'cws_sym_twin'): L.U[l] *= 1 - shrink
+        if arm == 'ws': L.wake(teacher(BT), rng, lr); k, xo = L.write(rng, BO); L.sleep(k, xo, lr)
+        elif arm == 'em': move(L, read_stats(L, teacher(BT), rng), None, lr); tie(L)
+        elif arm == 'exact': L.exact(teacher(BT), lr); tie(L)
         elif arm == 'cws_sym_twin':                         # the twin runs cws_sym on its own samples; the learner's second term is read from the twin's samples
-            L2 = st['L2']; follow(L2, read_stats(L2, w.sample(rng, BT)[1], rng), read_stats(L2, L2.write(rng, BO)[1], rng), lr); follow(L, read_stats(L, w.sample(rng, BT)[1], rng), read_stats(L, L2.write(rng, BO)[1], rng), lr)
-        elif arm in ('cws_sym', 'cws_hebb', 'cws_symi'): xo = L.write(rng, BO)[1]; pos = read_stats(L, w.sample(rng, BT)[1], rng); follow(L, pos, read_stats(L, xo, rng), lr, arm == 'cws_hebb')
+            L2 = st['L2']; follow(L2, read_stats(L2, teacher(BT), rng), read_stats(L2, L2.write(rng, BO)[1], rng), lr); follow(L, read_stats(L, teacher(BT), rng), read_stats(L, L2.write(rng, BO)[1], rng), lr)
+        elif arm in ('cws_sym', 'cws_hebb', 'cws_symi'): xo = L.write(rng, BO)[1]; pos = read_stats(L, teacher(BT), rng); follow(L, pos, read_stats(L, xo, rng), lr, arm == 'cws_hebb')
         else:
-            k, xo = L.write(rng, BO); pos = read_stats(L, w.sample(rng, BT)[1], rng); move(L, pos, read_stats(L, xo, rng), lr)
+            k, xo = L.write(rng, BO); pos = read_stats(L, teacher(BT), rng); move(L, pos, read_stats(L, xo, rng), lr)
             if arm == 'cws': tie(L)
             else: L.sleep(k, xo, lr)
         st['T'] += BT; st['O'] += BO; st['step'] = step
         if step in ev:
-            st['rows'].append(dict(seed=seed, arm=arm, f=f, T=st['T'], O=st['O'], **score(L, xt, kt, rng)))
+            st['rows'].append(dict(seed=seed, arm=arm, f=f, T=st['T'], O=st['O'], **score(L, xt, kt, rng), **fit(L)))
             if arm == 'cws_sym_twin': st['rows'].append(dict(seed=seed, arm=arm + '|twin', f=f, T=st['T'], O=st['O'], **score(st['L2'], xt, kt, rng)))
             if bad(st['rows'][-2 if arm == 'cws_sym_twin' else -1]): break
         if step % cfg['save_every'] == 0: save(path, st)
+    if cfg['N'] or arm == 'exact': np.savez(path.replace('state_', 'final_').replace('.pkl', '.npz'), rho=L.rho, **{f'V{l}': L.V[l] for l in range(L.D)})      # the writer at the end, to compare laws across arms
     return finish(path, st['rows'])
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('cmd', choices=['arms', 'mix'])
     ap.add_argument('--D', type=int, default=3); ap.add_argument('--a', type=float, nargs='+', default=[0.925, 0.95, 0.95]); ap.add_argument('--homeo', type=float, default=0.5)
-    ap.add_argument('--B', type=int, default=512); ap.add_argument('--B_mix', type=int, default=1024); ap.add_argument('--lr', type=float, default=3.0); ap.add_argument('--lag', type=int, default=64); ap.add_argument('--agree', type=int, default=0)
+    ap.add_argument('--B', type=int, default=512); ap.add_argument('--B_mix', type=int, default=1024); ap.add_argument('--lr', type=float, default=3.0); ap.add_argument('--lag', type=int, default=64); ap.add_argument('--N', type=int, default=0); ap.add_argument('--prior_sd', type=float, default=0.); ap.add_argument('--agree', type=int, default=0)
     ap.add_argument('--p2', type=int, default=3_072_000); ap.add_argument('--p_mix', type=int, default=16_384_000); ap.add_argument('--n_test', type=int, default=16384); ap.add_argument('--save_every', type=int, default=2000)
     ap.add_argument('--seeds', type=int, nargs=2, default=[0, 8]); ap.add_argument('--arms', nargs='+', default=None); ap.add_argument('--fracs', type=float, nargs='+', default=[0.125, 0.25, 0.5, 0.75, 0.875])
     ap.add_argument('--ck', default='S'); ap.add_argument('--ckdir', default='/ceph/scratch/jbauer/judged_wake_sleep'); ap.add_argument('--tag', default='B'); ap.add_argument('--suffix', default='')
@@ -268,7 +279,7 @@ def main():
     cfg = vars(ap.parse_args()); os.makedirs(cfg['dir'], exist_ok=True); seeds = range(*cfg['seeds'])
     if cfg['cmd'] == 'arms': jobs = [(cfg, s, a) for s in seeds for a in (cfg['arms'] or ARMS)]; fn = phase2; out = f"{cfg['ck']}_arms{cfg['suffix']}.jsonl"
     else:
-        arms = cfg['arms'] or ['ws', 'em', 'cws', 'cws_sleep']; jobs = [(cfg, s, a, f) for s in seeds for a in arms for f in ([0.5] if a in ('ws', 'cws_sleep', 'cws_hebb', 'cws_symi', 'cws_sym_twin') else [0.] if a == 'em' else cfg['fracs'])]
+        arms = cfg['arms'] or ['ws', 'em', 'cws', 'cws_sleep']; jobs = [(cfg, s, a, f) for s in seeds for a in arms for f in ([0.5] if a in ('ws', 'cws_sleep', 'cws_hebb', 'cws_symi', 'cws_sym_twin') else [0.] if a in ('em', 'exact') else cfg['fracs'])]
         fn = mix; out = f"{cfg['tag']}_mix{cfg['suffix']}.jsonl"
     out = os.path.join(cfg['dir'], out)
     with Pool(min(cfg['procs'], len(jobs))) as pool, open(out, 'w') as f:

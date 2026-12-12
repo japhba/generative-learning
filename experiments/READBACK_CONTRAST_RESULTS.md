@@ -223,3 +223,308 @@ The weighted-reading arms use as many own samples for Sleep as teacher strings, 
   an initial difference), and the frozen twin, stale-writer and sample-age controls (those used the frozen reader; the
   practicing twin was run). Re-reading the stored strings without own samples (fresh strings without own samples do
   nothing). A twin's samples used as further teacher strings, with a plus sign.
+
+# 12 Dec 2026: stored teacher sets, and the learner as a network (protocol additions 11 to 18)
+
+The user's go-ahead of 11 Dec, 23:50 UK ("3 is ok, 4: yes"): build the network version, then use a stored set small
+enough that the posterior mode differs from the world. Scripts: `experiments/readback_net.py` (network learner),
+`experiments/readback_contrast.py mix --N` (stored sets, tree learner), `experiments/readback_contrast_stored_laws.py`
+(distances between the laws at the end), `experiments/readback_contrast_twin_reading.py` (how the learner reads a twin's samples),
+`experiments/readback_net_figure.py` (figures; marks of S, J, K and Q). Data:
+`/nfs/gatsbystor/jbauer/generative-learning/results/readback_net/` (one `<run>_mix.jsonl` per run, kept weights in
+`finals_<run>.tar.gz`, `verdicts.json`, `numbers.json`) and, for the stored sets,
+`/nfs/gatsbystor/jbauer/generative-learning/results/readback_contrast/` (`S<N>_mix.jsonl`, `S0_mix.jsonl`,
+`stored_laws.json`, `stored_finals.tar.zst`).
+
+Numbers are medians over seeds at the end of a run (16 seeds; 8 where stated). The network runs have two losses. The
+counted loss has the writer's law counted from 2,097,152 own samples over all 19,683 strings (depth 2; no reader
+involved; 0.005 nats at the world itself). The importance-sampled loss uses the reader as proposal and is valid only
+where the reader's weights carry no noise: it agrees with the counted loss to 0.02 nats for `ws` and `wake` and is up to
+14 times too high for `cws_sym` without the averaged statistic. Depth 3 has no counted loss of the whole string; there
+I give the importance-sampled loss (1,024 strings x 512 readings), the counted loss of the blocks of 9 tokens, and the
+rule strengths, which are counted from own samples as well.
+
+## Outcome of every registered prediction (additions 11 to 18)
+
+Stored teacher sets (run S: tree learner with the wiring given, depth 3, blank start, N stored strings read again and
+again, 16.4M presentations, Gaussian prior of width 3 on the writer's logits; `exact` is likelihood ascent with the
+exact posterior and ends in the posterior mode):
+| | prediction | outcome |
+|---|---|---|
+| S1 | `exact`: 0.015 to 0.05 at N = 65,536; 0.04 to 0.09 at 16,384; 0.15 to 0.35 at 4,096; above 0.6 at 1,024; above 1.5 at 256; below 0.03 with fresh strings | held: 0.034, 0.083, 0.222, 1.166, 3.128; fresh 0.006 |
+| S2 | `cws_sym` at own share 1/2: 0.045 to 0.10, 0.07 to 0.20, 0.2 to 0.7 at N = 65,536, 16,384, 4,096; at every N at or above `exact` and at most three times `exact` plus 0.05 | **failed**: 0.202, 0.364, 0.538 (and 1.152, 2.810 at N = 1,024 and 256); below `exact` at 1,024 and 256; above three times `exact` plus 0.05 at 16,384 and 65,536 |
+| S3 | `em`, `ws`: 0.5 to 0.7 at N = 65,536 and 16,384 with the level-2 rule at 0.55 to 0.68; above 0.6 at 4,096 | held: `em` 0.574, 0.637, 0.756; `ws` 0.593, 0.639, 0.754; level-2 rule 0.57 to 0.61 |
+| S4 | `cws_sym` below `em` and `ws` on the same set at N = 4,096 to 65,536, and below `em` with fresh strings (0.527) at 16,384 and 65,536 | held |
+| S5 | (unsure) N = 256: `cws_sym` not more than 10 % below `em` | held: 2.810 against 2.247 (`ws` 2.289, `exact` 3.128) |
+| S6 | (unsure) N = 4,096: KL(mode ‖ `cws_sym`) below 0.6 KL(world ‖ `cws_sym`) | **failed**: 0.437 against 0.541. Nearer to the mode than to the world in 94 to 100 % of seeds at every N, but near neither |
+| S7 | loss on the stored strings minus the world's negative for `exact` and `cws_sym` at N up to 4,096, more so for smaller N | **failed**: `exact` -0.569, +0.261, -0.002 and `cws_sym` -0.078, +0.491, +0.390 at N = 256, 1,024, 4,096 (the prior and the unfinished runs keep both above the world's fit except at 256) |
+| kill S | `cws_sym` above `em` at N = 16,384 | not triggered: 0.364 against 0.637 |
+
+Dense layers (runs F: one level, three triples side by side; D: depth 2; 8 seeds; `g`: gains per bundle; `w`: two or
+three times the groups). Losses exact by enumeration, except with spare groups (importance-sampled, 64 readings):
+| | prediction | outcome |
+|---|---|---|
+| E1 | depth 2: `wake` and `ws` above 0.3 nats in at least 6 of 8 seeds at step sizes 1 and 0.3 | held: `wake` 7 of 8 and `ws` 8 of 8 at both (medians 0.76 and 0.81; 0.81 and 0.69) |
+| E2 | (unsure) `exact` below 0.1 nats in at most 2 of 8 seeds at depth 2 | held: 0 of 8 (0.56 and 0.49) |
+| E3 | (unsure) `cws_sym` does not end above its start and lies between `wake` and `exact` | **failed**: above the start in 8 and 6 of 8 seeds at depth 2 (medians 61 and 9.6 nats), in 1 and 2 of 8 on one level (1.01 and 0.88); the worst arm in the median |
+| E4 | one level: `wake` above 0.15 nats in at least 6 of 8 seeds | held (median 0.64 and 0.55) |
+| G1 | (unsure) gains of width 1.5, one level: `exact` below 0.05 in at least 3 of 8 seeds; without gains in at most 1 | **failed**: 1 of 8 |
+| G2 | (unsure) gains of width 1.5: `wake` has every triple on a group of its own in at least 3 of 8 seeds; without gains in at most 1 | **failed**: 2 of 8, and 3 of 8 without gains |
+| G3 | (unsure) `cws_sym` at step size 3 still diverges with gains in at least half of the seeds | **failed**: no divergence with gains and as many groups as triples (it does diverge with spare groups) |
+| W1 | (unsure) spare groups, one level: all triples taken in at least 6 of 8 seeds with 9 groups, at least 4 of 8 with 6 | **failed** for 9 groups (4 of 8), held for 6 (6 of 8) |
+| W2 | (unsure) depth 2, 9 groups: where all triples are taken, `wake` has the level-2 rule at 0.5 to 0.7 and `cws_sym` above 0.85 | **failed**: with gains the level-2 rule of `wake` is -0.02 to 0.03 and that of `cws_sym` at most 0.21 (the top group needs three bundles and the gains leave two of them weak: a flaw of the design) |
+| kill E/G | no dense variant reaches the tree learner's losses in a majority of seeds | **met** |
+| X1 | writer's contrast step with a reader trained by classic Sleep (`cws_sleep`), spare groups: above its start in at most 1 of 8 seeds in each of three settings (`cws_sym`: 3, 5 and 6 of 8) | held: 0, 0 and 1 of 8 |
+| X2 | (unsure) its median loss at most that of `ws` plus 0.05 | **failed** in one setting: 0.067 against 0.049, 0.497 against 0.458, 0.736 against 0.447 |
+| X3 | (unsure) depth 2: it does not complete the level-2 rule either (gains) | held |
+
+Local receptive fields, first round (runs L2 at step sizes 3 and 1, L3 at depth 3; statistic at the drawn unit;
+**marked by the importance-sampled loss, which later proved invalid for `cws_sym`**, see "Read-out" below):
+| | prediction | outcome |
+|---|---|---|
+| H1 | `wake`, depth 2: the three aligned first-layer groups take their triples in at least 14 of 16 seeds, the others stay blank | held: 16 of 16; share of weight outside the tree 0.12 |
+| H2 | (unsure) `wake` ends at the stall law: level-2 rule 0.50 to 0.72 in at least 12 of 16 seeds, loss 0.07 to 0.16 | **failed**: level-2 rule 0.00 in 16 of 16 at both step sizes, loss 0.52 and 0.46: the dense top group copies the state of one child |
+| H3 | (unsure) `cws_sym` at 1/2, step size 3: below 0.3 in at least 14 of 16 seeds, level-2 rule above 0.9 in at least 12, median at most 0.05 | **failed**: by the kept weights of four seeds the counted loss is 1.4 to 1.9 with the level-2 rule at 0.10 to 0.23 (importance-sampled: 35) |
+| H4 | every own share from 1/8 to 7/8 ends below `wake` | **failed** at step size 3 |
+| H5 | the learner fed by a practicing twin ends above `wake` and above 0.3 in at least 12 of 16 seeds | held in the letter and without weight: the learner on its own samples failed as well |
+| H6 | `ws` within 0.05 nats of `wake`, level-2 rule 0.50 to 0.72 | **failed** in one half: `ws` is at the stall law (0.62 in 16 of 16; 0.113 and 0.099) and far below `wake` |
+| H7 | (unsure) depth 3, step size 3: `wake` ends with rules near 1, 0.50 to 0.72 and 0.10 to 0.40; `cws_sym` with the level-3 rule above 0.7 | **failed** in both halves: `wake` 0.75, 0.62, -0.02; `cws_sym` 1.00, 0.91, 0.00; no arm writes the level-3 rule (`ws` -0.01) |
+| H8 | at step size 1 the order of the arms is that of step size 3 with the same thresholds | **failed** as marked (importance-sampled 0.99 for `cws_sym`). By the counted loss of the same setting (run M0) `cws_sym` ends at 0.056 with the level-2 rule above 0.9 in 15 of 16 seeds and below `ws` (0.095) and `wake` (0.447) in 16 of 16: the order of the arms holds and only the threshold on the median (0.05) is missed |
+| kill L | `cws_sym` above 0.3 in more than 4 of 16 seeds at both step sizes, or not below `wake` | **met as marked**; I went on for one round and said why in the fifteenth addition |
+
+Local receptive fields, diagnosis round (runs M0 to M6: depth 2, 16 seeds, step size 1 and 32.8M samples except M4;
+`--rb`: the statistic averaged over the unit of the upper group; marked by the counted loss):
+| run | setting | `cws_sym` at 1/2 | `ws` | `wake` | level-2 rule of `cws_sym` (above 0.9 in) | `junk1`, `junk2` of `cws_sym` |
+|---|---|---|---|---|---|---|
+| M0 | dense top, statistic at the drawn unit | 0.056 (importance-sampled 0.767; lowest 0.028 at 9.1M) | 0.095 | 0.447 | 0.94 (15 of 16) | 0.56, 1.51 |
+| M1 | dense top, `--rb` | 0.014 [0.013, 0.015] | 0.094 | 0.444 | 0.99 (16) | 0.17, 0.95 |
+| M2 | dense top, decay 3e-4 | 0.023 | 0.458 | 0.177 | 0.90 (5) | 0.10, 0.15 |
+| M3 | dense top, `--rb`, decay 3e-4 | 0.022 (upper quartile 0.448) | 0.457 | 0.448 | 0.90 (below 0.3 in 5) | 0.00, 0.13 |
+| M4 | as M3 at step size 0.3, 98.3M samples | 0.235 [0.020, 0.448] | 0.458 | 0.448 | 0.45 (above 0.9 in 5, below 0.3 in 8) | 0.00, 0.03 |
+| M5 | local top, `--rb` | 0.013 [0.012, 0.014] | 0.094 | 0.093 | 0.99 (16) | 0.16, - |
+| M6 | local top, statistic at the drawn unit | 0.048 (lowest 0.022 at 4.8M) | 0.095 | 0.106 | 0.94 (13) | 0.54, - |
+
+`junk1`, `junk2`: rms weight in the bundles outside the tree (first layer: the four windows that straddle two groups;
+top layer: the top group's bundles to those four groups); the bundles of the tree have 1.75 to 2.0. Level-2 rule of
+`ws` without decay: 0.61 to 0.62, the stall law, in 16 of 16 seeds of every run; of `wake` with the dense top: 0.00;
+with the local top: 0.61 (M5), 0.62 (M6).
+| | prediction | outcome |
+|---|---|---|
+| J1 | M0 (statistic at the drawn unit, as run L2 at step size 1): the importance-sampled loss of `cws_sym` is real, counted loss above 0.5 and within a factor 1.5 of it; `junk2` above 1, `junk1` above 0.3 | **failed** in its first half: counted 0.056 against 0.767 importance-sampled; second half held (`junk2` 1.51, `junk1` 0.56) |
+| J2 | M1 (`--rb`): `junk1` less than half of M0's, `junk2` within a factor 1.5 of M0's, and the counted loss still above 0.3 in at least 12 of 16 seeds | **failed**: `junk1` 0.17 (held), `junk2` 0.95 against 1.51 (a factor 1.6), counted loss above 0.3 in 0 of 16 seeds (0.014) |
+| J3 | M5 (`--rb`, local top): level-2 rule above 0.9 in at least 14 of 16 seeds, counted loss at most 0.06 and at least 0.03 below `ws`, `junk1` below 0.2 | held: 16 of 16; 0.013 against 0.094; 0.16 |
+| J4 | M6 (local top, statistic at the drawn unit): `junk1` above 0.3 and counted loss above 0.15 | **failed** in its second half: `junk1` 0.54, counted loss 0.048 |
+| J5 | decay with `--rb` keeps `junk2` small: below 0.6 in M3 and below 0.35 in M4; M4: level-2 rule above 0.9 in at least 12 of 16 seeds, counted loss at most 0.08 and below `ws` | **failed**: `junk2` is small (0.13 in M3, 0.03 in M4), but in M4 the level-2 rule is above 0.9 in 5 of 16 seeds and below 0.3 in 8, and the counted loss is 0.235 (`ws` 0.458, without its level-2 rule) |
+| J6 | `wake` with the dense top ends with the level-2 rule below 0.3 in at least 12 of 16 seeds in every run | **failed** in M2 (7 of 16; with decay and the statistic at the drawn unit `wake` reaches the stall law in 8 of 16); held in M0, M1, M3 (16, 15, 14 of 16) and M4 (13 of 16) |
+| kill M | `cws_sym` not below `ws` by the counted loss in at least 12 of 16 seeds in any run | not met: 16, 16, 16, 16, 16 and 15 of 16 in M0, M1, M2, M3, M5 and M6 (in M3 only because decay removes the level-2 rule of `ws`; against `ws` without decay, 11 of 16); M4: 16 of 16, for the same reason |
+
+Local receptive fields, follow-up runs with the averaged statistic and without decay (P2: depth 2, dense top, 16 seeds,
+32.8M samples; P3l, P3d: depth 3 with the top group wired to its three children / dense on all 19 groups below, 8 seeds,
+65.5M samples; step size 1). P2, counted loss at the end, median [quartiles], and the level-2 rule:
+| arm | own share | counted loss | level-2 rule (above 0.9 in) | lowest median along the run | `junk1`, `junk2` |
+|---|---|---|---|---|---|
+| `cws_sym` | 1/8 | 0.030 [0.028, 0.031] | 0.98 (16 of 16) | 0.024 at 9.1M | 0.17, 1.54 |
+| `cws_sym` | 1/4 | 0.018 [0.017, 0.021] | 0.98 (16) | 0.016 at 11.3M | 0.17, 1.11 |
+| `cws_sym` | 1/2 | 0.014 [0.013, 0.015] | 0.99 (16) | 0.013 at 9.1M | 0.17, 0.95 |
+| `cws_sym` | 3/4 | 0.014 [0.013, 0.015] | 0.98 (16) | 0.013 at 11.3M | 0.17, 1.09 |
+| `cws_sym` | 7/8 | 0.016 [0.015, 0.018] | 0.98 (16) | 0.014 at 7.4M | 0.16, 1.48 |
+| `cws_symi` (independent start) | 1/2 | 0.025 [0.023, 0.028] | 0.99 (16) | 0.023 at 7.4M | 0.24, 1.08 |
+| `cws_sym_twin` (fed by a practicing twin) | 1/2 | 1.804 [1.567, 2.063] | 0.32 (1; below 0.3 in 7); level 1 at 0.67 | 1.110 at 4.8M | 0.14, 0.61 |
+| the twin itself | 1/2 | 0.013 [0.013, 0.015] | 0.99 (16) | 0.012 at 9.1M | 0.15, 0.98 |
+| `ws` | 1/2 (dreams) | 0.094 [0.093, 0.094] | 0.62 (0; at 0.50 to 0.72 in 16) | 0.093 | 0.01, 0.03 |
+| `wake` | 0 | 0.444 [0.444, 0.445] | 0.00 (0; below 0.3 in 15) | 0.444 | 0.16, 0.50 |
+
+The counted loss of the world itself is 0.005 (bias of the count); without the top rule the loss is 0.438 + 0.005, at
+the stall law 0.085 + 0.005. Time course (medians): level 1 is written by 0.7M samples in `cws_sym` and `wake` and by
+2.6M in `ws`; the level-2 rule passes 0.5 between 3.9M and 4.8M samples in `cws_sym` at every own share and between
+9.1M and 17.3M in `ws`. `junk2` of `cws_sym` keeps growing (0.33, 0.62, 0.95 at 9.1M, 17.3M and 32.8M samples at share
+1/2); the counted loss creeps only at share 1/8 (0.024 to 0.030).
+
+P3l and P3d at the end (8 seeds, medians; block: counted loss of the blocks of 9 tokens, which holds the rules of
+levels 1 and 2 only; IS: importance-sampled loss of the whole string, 1,024 strings x 512 readings, an upper bound
+for `cws_sym`). References: at the stall law (rules 1, 0.61, 0.24) 0.514 nats; with the rules of levels 1 and 2
+complete and no top rule 0.379:
+| run | arm | rules 1, 2, 3 | level-3 rule above 0.8 in (below 0.3 in) | block | IS |
+|---|---|---|---|---|---|
+| P3l (top wired) | `cws_sym` at 1/2 | 1.00, 0.99, 0.98 | 8 of 8 (0) | 0.018 | 0.072 [0.065, 0.086] (an eighth of the readings: 0.226) |
+| | `ws` | 1.00, 0.62, 0.24 | 0 (8) | 0.099 | 0.517 |
+| | `wake` | 0.99, 0.61, 0.25 | 0 (8) | 0.102 | 0.520 |
+| P3d (dense top) | `cws_sym` at 1/2 | 1.00, 0.99, 0.97 | 7 (0) | 0.019 | invalid: 0.16 at 20.3M samples, 2.93 at the end, at unchanged rules |
+| | `ws` | 1.00, 0.61, 0.02 | 0 (8) | 0.099 | 0.621 |
+| | `wake` | 0.99, 0.62, -0.01 | 0 (8) | 0.100 | 0.621 |
+
+Time course of `cws_sym` (medians; the grid of evaluations has a factor 1.5 per step): the rules of levels 1, 2, 3 pass
+0.5 at the grid points 0.41M, 4.25M, 13.73M samples with the wired top and 0.41M, 4.25M, 20.29M with the dense top.
+Level-3 rule by seed at the end: P3l 0.968 to 1.000; P3d 0.541, 0.944, 1.005, 0.959, 0.976, 0.976, 0.996, 0.967.
+| | prediction | outcome |
+|---|---|---|
+| K1 | `cws_sym` at every own share: level-2 rule above 0.9 in at least 14 of 16 seeds, counted loss at least 0.03 below `ws` in at least 14 of 16 | held: cws_sym by own share: 1/8: loss 0.030, rule above 0.9 in 16, 0.03 below ws in 16 of 16; 1/4: loss 0.018, rule above 0.9 in 16, 0.03 below ws in 16 of 16; 1/2: loss 0.014, rule above 0.9 in 16, 0.03 below ws in 16 of 16; 3/4: loss 0.014, rule above 0.9 in 16, 0.03 below ws in 16 of 16; 7/8: loss 0.016, rule above 0.9 in 16, 0.03 below ws in 16 of 16; ws 0.094 |
+| K2 | the pace does not depend on the own share: samples at which the median level-2 rule passes 0.5 differ by at most a factor 2 between shares 1/4, 1/2, 3/4; in teacher strings 3/4 is at least 1.5 times faster than 1/4 | held: samples at which the median level-2 rule passes 0.5: 1/8 4.83M, 1/4 4.83M, 1/2 4.83M, 3/4 4.83M, 7/8 4.83M; in teacher strings 1/4 against 3/4: 3.62M against 1.21M |
+| K3 | (unsure) `cws_symi`: level-2 rule above 0.9 in at least 12 of 16 seeds, counted loss within 0.03 of `cws_sym` at 1/2 | held: cws_symi: level-2 rule above 0.9 in 16 of 16, counted loss 0.025 (cws_sym 0.014) |
+| K4 | the learner fed by a practicing twin ends above `cws_sym` in at least 14 of 16 seeds and above 0.06 in at least 12; the twin itself within 0.01 of `cws_sym` | held: fed by a practicing twin: counted loss 1.804 (level-2 rule 0.32, level 1 0.67), above cws_sym in 16 and above 0.06 in 16 of 16; the twin 0.013, cws_sym 0.014 |
+| K5 | P3l `cws_sym`: rules above 0.95, 0.9, 0.8 in at least 6 of 8 seeds, block loss at most 0.04, importance-sampled loss at most 0.10 | held: P3l cws_sym: rules 1.00, 0.99, 0.98, all three above 0.95, 0.9, 0.8 in 8 of 8; block loss 0.018; importance-sampled 0.072 (an eighth of the readings: 0.226) |
+| K6 | P3l `ws`: level-2 rule 0.50 to 0.72 and level-3 rule below 0.45 in at least 6 of 8 seeds; importance-sampled loss 0.45 to 0.75 | held: P3l ws: rules 1.00, 0.62, 0.24; level 2 at 0.50 to 0.72 and level 3 below 0.45 in 8 of 8; importance-sampled loss 0.517, block loss 0.099 |
+| K7 | (unsure) P3l `wake` ends like `ws` by the same criteria on the rules | held: P3l wake: rules 0.99, 0.61, 0.25; level 2 at 0.50 to 0.72 and level 3 below 0.45 in 8 of 8; importance-sampled loss 0.520, block loss 0.102 |
+| K8 | (unsure) P3d: `cws_sym` with the level-3 rule above 0.8 in at least 5 of 8 seeds; `wake` and `ws` with it below 0.3 in at least 6 of 8 | held: P3d (dense top): cws_sym: rules 1.00, 0.99, 0.97, level 3 above 0.8 in 7, below 0.3 in 0 of 8; loss 2.932 (block 0.019); ws: rules 1.00, 0.61, 0.02, level 3 above 0.8 in 0, below 0.3 in 8 of 8; loss 0.621 (block 0.099); wake: rules 0.99, 0.62, -0.01, level 3 above 0.8 in 0, below 0.3 in 8 of 8; loss 0.621 (block 0.100) |
+| K9 | `cws_sym`: the median rule passes 0.5 at level 1, then 2, then 3, and level 3 within 4 times the samples of level 2 | held: cws_sym, samples at which the median rule passes 0.5 at levels 1, 2, 3: P3l 0.41M, 4.25M, 13.73M; P3d 0.41M, 4.25M, 20.29M |
+| kill P | `cws_sym` with the level-3 rule above 0.8 in fewer than 5 of 8 seeds in both P3 runs | not met: cws_sym with the level-3 rule above 0.8: P3l 8, P3d 7 of 8 (kill if below 5 in both) |
+
+Weighted readings (R2: depth 2, dense top, 16 seeds, 32.8M samples; R3l: depth 3, top wired, 8 seeds, 32.8M samples;
+`rwsP`: P readings of every teacher string by the reader, the writer's wake step weighted by their likelihood weights,
+the reader trained on dreams as in classic wake-sleep; `rwswwP`: the reader trained on the same weighted readings, no
+dreams, so no own sample at all). R2, counted loss at the end, median [quartiles]:
+| arm | counted loss | level-2 rule (above 0.9 in) | median rule passes 0.5 at | share of the readings that count | `junk1`, `junk2` |
+|---|---|---|---|---|---|
+| `rws4` | 0.028 [0.027, 0.029] | 0.83 (0 of 16) | 7.39M | 0.86 | 0.03, 0.03 |
+| `rws16` | 0.009 [0.008, 0.010] | 0.97 (16) | 5.98M | 0.77 | 0.03, 0.03 |
+| `rwsww4` | 0.026 [0.026, 0.026] | 0.84 (0) | 9.15M | 0.87 | 0.02, 0.02 |
+| `rwsww16` | 0.007 [0.007, 0.007] | 0.97 (16) | 5.98M | 0.78 | 0.02, 0.02 |
+| `cws_sym` at 1/2 (run P2) | 0.014 [0.013, 0.015] | 0.99 (16) | 4.83M | | 0.17, 0.95 |
+| `ws` (run P2) | 0.094 [0.093, 0.094] | 0.62 (0) | 17.31M | | 0.01, 0.03 |
+
+`rws16` is below `cws_sym` at 1/2 in 16 of 16 seeds. R3l, `rws4`: rules 1.01, 0.81, 0.61 (flat from 20M samples on),
+IS 0.186 (an eighth of the readings: 0.209), block loss 0.038; one seed ends at 0.76, 0.50, 0.36.
+| | prediction | outcome |
+|---|---|---|
+| Q1 | `rws16`: level-2 rule above 0.9 in at least 12 of 16 seeds, counted loss at most 0.03 | held: rws16: level-2 rule above 0.9 in 16 of 16 (median 0.97), counted loss 0.009; cws_sym at 1/2 0.014, ws 0.094 |
+| Q2 | `rws4` between `ws` and `rws16`: level-2 rule 0.75 to 0.95, counted loss above that of `rws16` and below 0.09 | held: rws4: level-2 rule 0.83, counted loss 0.028 |
+| Q3 | (unsure) `rwswwP` within 0.01 of `rwsP` in the counted loss for both P | held: 4 readings: reader from the readings 0.026 (level-2 rule 0.84), from dreams 0.028; 16 readings: reader from the readings 0.007 (level-2 rule 0.97), from dreams 0.009 |
+| Q4 | (unsure) the median level-2 rule of `rws16` passes 0.5 no later than that of `cws_sym` at 1/2 and at least twice as early as that of `ws` | **failed**: samples at which the median level-2 rule passes 0.5: rws4 7.39M, rws16 5.98M, rwsww4 9.15M, rwsww16 5.98M; cws_sym at 1/2 4.83M, ws 17.31M |
+| Q5 | no creep: `junk1` of `rws16` below 0.3, counted loss at the end within 0.01 of its lowest value | held: rws16: junk1 0.03, junk2 0.03; counted loss at the end 0.009, lowest 0.008; share of the readings that count at the end 0.77 (rws4 0.86) |
+| Q6 | (unsure) R3l `rws4`: level-2 rule 0.7 to 0.9, level-3 rule 0.4 to 0.75, importance-sampled loss 0.1 to 0.35 | held: R3l rws4: rules 1.01, 0.81, 0.61; importance-sampled loss 0.186 (an eighth of the readings 0.209), block loss 0.038 |
+
+Q7 (`rws16` at depth 3, top wired, run R3l16; eighteenth addition): the run was under way when this section was
+written; its outcome is added below when it is in.
+
+Tally of additions 11 to 17: 48 predictions, 22 failed (E3, G1, G2, G3, H2, H3, H4, H6, H7, H8, J1, J2, J4, J5, J6,
+Q4, S2, S6, S7, W1, W2, X2); kill lines: S not triggered, E/G met (dense layers given up), L met as marked by the
+invalid estimate (one more round, announced in the fifteenth addition), M and P not met.
+
+## What the runs show (12 Dec)
+
+**Stored sets (tree learner).**
+- Practice on a stored set is not the posterior mode. Its lowest loss along the run is 2.02, 1.11, 0.43, 0.16, 0.084 at
+  N = 256, 1,024, 4,096, 16,384, 65,536 (mode: 3.13, 1.17, 0.22, 0.083, 0.034): 1.9 to 2.5 times the mode's loss from
+  4,096 strings on, and below it on the two smallest sets, where the mode overfits.
+- It does not stay at its lowest point. At N = 65,536 the median loss goes 0.084 (4.2M presentations), 0.091, 0.101,
+  0.110, 0.128, 0.145, 0.170, 0.202 (16.4M) and is still rising; at 16,384: 0.164 to 0.364. Meanwhile the loss on the
+  stored strings, relative to the world's, rises from +0.071 to +0.185, the spread of the token rows grows from 0.011
+  to 0.021 (0.007 with fresh strings) and the valid shares of levels 2 and 3 fall from 0.891, 0.860 to 0.865, 0.831.
+  Likelihood ascent with the exact posterior rises as well after its lowest point and levels off (0.025 to 0.034).
+  My reading: the root of the estimating equation is displaced by C^-1 xi_X, far where the reader reads weakly, and
+  those directions are slow; where the reader does not read at all there is no root and the fluctuation of the stored
+  set is a constant push. With fresh strings (0.044) that push averages out.
+- 2N x (loss - loss with fresh strings) is 1,416 to 20,609 at the end and 3,200 to 5,200 at the lowest point (the
+  writer has 1,350 free numbers): the excess is not that of an efficient estimator at either point.
+- It is not memorizing: the stored strings are fitted worse than the world fits them at every N above 256 (+0.49,
+  +0.39, +0.32, +0.18 at 1,024 to 65,536). KL from the mode to the practiced learner 0.44, from the world 0.54 at
+  N = 4,096 (mode to world 0.22): nearer to the mode in 94 to 100 % of seeds, near neither.
+- Against the teacher-only one-pass learners on the same set it is ahead from N = 4,096 on (0.54 against 0.75; 0.36
+  against 0.64; 0.20 against 0.57 to 0.59) and behind on the smallest (2.81 against 2.25 to 2.29 at 256), where the
+  stall acts as shrinkage; at 256 the mode (3.13) is the worst of the four.
+
+**Dense layers.**
+- Two things go wrong. (a) Binding, in every learner, the exact likelihood gradient included (depth 2: 0.49 to 0.56
+  nats; `wake` 0.76 to 0.81; `ws` 0.69 to 0.81): units of one group settle on different triples, or two groups on one.
+  Gains per bundle and spare groups do not cure it. (b) Where two groups can write the same tokens, the read-back
+  contrast has an instability of its own (above its start in 6 to 8 of 8 seeds at depth 2; with spare groups in 3 to 6
+  of 8): two groups that read a teacher string alike are drawn independently when writing, the own sample is a
+  compromise, it is read back as one pattern written too weakly, and the minus sign sharpens both. A reader trained
+  by classic Sleep on the units that wrote removes (b) (above the start in 0, 0 and 1 of 8 seeds), not (a), and breaks
+  the constraint of 11 Dec.
+- A dense seed that happens to bind shows the tree learner's result (one seed each: `wake` 0.11 nats with the level-2
+  rule at 0.63; `cws_sym` 0.03 with the rule at 0.97).
+
+**Local receptive fields, two levels.**
+- With a group at every offset and the averaged statistic, `cws_sym` writes the top rule in 16 of 16 seeds at every
+  own share and ends at 0.014 to 0.030 nats; `ws` ends at the stall law (0.094, rule 0.62, 16 of 16). The aligned
+  first-layer groups take their triples and the straddling ones stay blank in every arm.
+- The pace does not depend on the own share: the median level-2 rule passes 0.5 between 3.9M and 4.8M samples at
+  every share (`ws`: between 9.1M and 17.3M). The loss at the end is lowest at shares 1/2 and 3/4 and highest at 1/8.
+- Reader and writer started independently: 0.025 nats, 16 of 16.
+- A practicing twin's samples in the second term: the learner ends at 1.80 nats with the level-1 rule at 0.67 (it
+  reaches 0.77 and falls again; the weights of the first layer overshoot, rms 2.5 against 1.75) and the level-2 rule
+  at 0.32. The twin itself: 0.013.
+- `wake` (reader on the writer's weights) with the dense top never writes the top rule (0.444, 15 of 16; one seed ends
+  at 0.18). In three learners I opened, the top group shares 0.17 to 0.22 of ln 9 with the read state of the middle
+  first-layer group, at most 0.09 with any other, and nothing with the world's top class. With the top group wired to
+  its three children `wake` reaches the stall law (run M5: 0.093, rule 0.61, 16 of 16).
+- The top group's weights to the four blank groups keep growing in `cws_sym` (`junk2` 0.33, 0.62, 0.95 at 9.1M, 17.3M,
+  32.8M samples at share 1/2; 1.5 at shares 1/8 and 7/8): a random walk that starts when the top level turns on.
+  Blank groups write nothing, so the writer's law is not touched within the run; the reader as a proposal is.
+
+**Three levels.**
+- With the top group wired to its three children `cws_sym` writes all three rules in 8 of 8 seeds, level by level, and
+  `ws` and `wake` end at the stall law of the tree (1, 0.61, 0.24). The block loss of `cws_sym` is 0.018 against 0.099.
+- With the top group dense on all 19 groups below, `cws_sym` writes the top rule in 7 of 8 seeds, one grid point later
+  (20.3M against 13.7M samples), and `ws` and `wake` do not write it within 65.5M samples (0.02 and -0.01).
+- Dense top, the eighth seed (seed 0, level-3 rule 0.54): two of the nine top units write nearly flat distributions
+  over their children's states, the other seven are sharper than the world's; in a seed that works every top unit
+  writes one class per child (three states at about 0.32 each).
+- Dense top, weights to blank groups: `junk3` (rms weight of the top group's bundles to the 16 groups outside the
+  tree) is 0.19, 0.40, 0.66, 1.03, 1.33 at 13.7M, 20.3M, 30M, 44M, 65.5M samples in the median (seed 0: 4.64), with
+  1.9 to 2.0 in the three bundles of the tree. At the end the 16 blank groups hold about 70 % of the top group's
+  squared weight and the three aligned ones about 10 % each. The median level-3 rule goes 0.975 (20.3M), 0.991 (30M),
+  0.980 (44M), 0.972 (65.5M). The block loss stays at 0.017 to 0.019 from 6M samples on. `ws` has `junk3` flat at 0.12.
+  My reading: on a blank group the expected step of the contrast is zero in both phases, so the weights from an active
+  group to it do a random walk whose variance grows with the number of samples; a teacher-only learner has one phase,
+  which pulls them back. Averaging the statistic over the units of the upper group removes the walk only where the
+  upper group itself is blank. Not cured in these runs.
+- With the wired top the second layer's weights outside the tree grow slowly as well (`junk2` 0.26 to 0.38 over the
+  run), without a change in the block loss.
+
+**Weighted readings (the cure from the literature, in the network).**
+- Two levels: sixteen readings end below Practice (0.009 against 0.014, 16 of 16 seeds) with no own sample in the
+  writer's step, and with the reader trained on the weighted readings (0.007) with no own sample at all. Four readings
+  are not enough (0.028, rule 0.83). No creep, no weights outside the tree.
+- The top rule turns on later than in Practice: 5.98M against 4.83M samples (grid points), 17.31M for `ws`.
+- Three levels, four readings: between the stall law and Practice (rules 0.81 and 0.61 at levels 2 and 3, flat from 20M
+  samples). Sixteen readings: run R3l16, under way.
+- So in the network as in the tree learner, the gain of Practice over a teacher-only learner is a gain over the
+  one-pass reader. What differs is the cost: one reading per string and of one own sample, against 16 weighted readings
+  per teacher string at two levels and more at three.
+
+**How a twin's samples read** (tree learner, late checkpoint of depth 3, 16 pairs of a learner and a twin, i.e. another
+seed after the same Watching; `experiments/readback_contrast_twin_reading.py`; not registered, asked by the user on
+12 Dec; the writing states serve to score, no learner sees them). Medians over pairs:
+| read by the learner | fidelity of the class read, levels 1, 2, 3 | entropy of the reading, levels 1, 2, 3 | rule among the classes read, levels 2, 3 | log-probability under the learner |
+|---|---|---|---|---|
+| own samples | 0.877, 0.509, 0.102 | 0.166, 0.633, 1.156 | 0.357, 0.027 | -23.73 |
+| a twin's samples | 0.851, 0.454, 0.055 | 0.166, 0.656, 1.160 | 0.325, 0.018 | -23.85 |
+| teacher strings | 0.851, 0.625, 0.259 | 0.166, 0.514, 1.081 | 0.528, 0.208 | -23.15 |
+
+- Own is above twin in fidelity in 16 of 16 pairs at every level. At level 1 a twin's samples read like teacher
+  strings; the gap grows upward (level 3: about half). KL from the twin's law to the learner's: 0.116 nats per string.
+- The reader is about as sure of its reading on a twin's samples as on own ones (entropy 0.166 at level 1 for both,
+  0.656 against 0.633 at level 2, 1.160 against 1.156 at level 3).
+- Above level 1 teacher strings read best: they hold more of the rule.
+
+**Read-out.** The importance-sampled loss uses the reader as proposal. For `cws_sym` it is far too high wherever the
+reader's weights carry noise (M0: 0.767 against a counted 0.056; P2: 0.09 to 0.39 against 0.014 to 0.030; KL2 at step
+size 3: 27 to 42 against 1.4 to 1.9; P3d: it jumps between 0.3 and 4 at unchanged rule strengths). A copy of the reader
+tuned by Sleep on the writer's samples or a mixture of tempered readers does not repair it. For `ws`, `wake` and the
+weighted readings it agrees with the count to 0.02 nats. All depth-2 marks from the sixteenth addition on use the
+count; the marks of H3, H4, H8 and kill line L were made with the invalid estimate.
+
+**What the diagnosis round changed.** The statistic at the drawn unit lets the weights of blank groups random-walk
+(`junk1` 0.56 against 0.17 with the average; loss 0.028 to 0.056 between 9M and 33M samples; at step size 3 the top
+rule is lost). The averaged statistic removes it. Decay is a poor cure: it biases the rules (0.90), removes the
+level-2 rule of `ws`, and with the averaged statistic leaves `cws_sym` flat at the top in 5 of 16 seeds at step size 1
+and 8 of 16 at step size 0.3 (run M4: 0.020 where the rule is written, 0.448 where not).
+
+**Literature (12 Dec).** In the terms of forward-forward (Hinton 2022) the rule has the goodness
+G_l = log p_W(code read below | code read above) and the network's own samples as negative data; the estimation
+principle is indirect inference, published for amortized variational inference in July 2026 (Balke, Bonhomme and
+Lamadon, arXiv:2607.15168). The comparison, the lists of what is new and what is not, and the references are in
+`tex/readback_contrast.tex`, Section "Prior work"; the papers are in `tex/notes/pdf/`.
+
+## Not run (12 Dec)
+- The exact likelihood gradient in the network with local receptive fields. Depth 4 in the network. More than 8 seeds
+  at three levels. At three levels: the scan over the own share, the independent start, the twin control, and weighted
+  readings with a dense top.
+- Blocks of plus-only and minus-only steps with a reader that follows the writer (the tree learner has the stored
+  average with a frozen reader; in the network both phases were in every step).
+- A cure for the random walk of a dense top group's weights to blank groups.
+- Stored sets in the network; a stopping rule for stored sets.
+- A second world. A twin's samples used as further teacher strings, with a plus sign. For the reader on weights of its
+  own in the tree learner: the frozen twin, stale-writer and sample-age controls (those used the frozen reader).

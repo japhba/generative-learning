@@ -660,4 +660,35 @@ Run B4: blank start, depth 4, 16 seeds, 32,768,000 samples, arms `ws`, `cws` (f 
     of readings needed grows with depth in the network as it did in the tree learner.
   - No kill line: a baseline.
 
+## Nineteenth addition (12 Dec, 06:18 UK; R3l16 still running, peeked at for progress only): the reader on a frozen writer's samples
+- Why: the user asked (05:29 UK) whether recognition is ahead of generation and whether the two improve in lockstep.
+  The answer from the runs in hand (results file, "Is the reader ahead of the writer?") is: in lockstep, ahead no, and
+  the step is computed on the reader's side. The README's Must-show "recognition and generation improve each other"
+  has a second half that was never run: the reader should approach its Bayesian prediction faster on the improving
+  writer's proposals than on proposals of the writer frozen at the checkpoint.
+- Theory, before the run. With the writer frozen at the stall, its samples keep their weak rules (61 and 24 %), so the
+  bracket of the rate law stays open and the reader's tables keep growing along the world's rules. A sharper reader
+  reads the class no better than a reader with the world's rules (`reading_of_teacher`-style chain: fidelity 0.651,
+  0.381 at the world's rules; 0.653, 0.384 for a reader that assumes fidelity 0.9999 at levels 2 and 3) and scores worse
+  (log score -0.498, -1.069 at the world's rules; -0.597, -1.398 at an assumed fidelity of 0.995; -0.765, -1.961 at
+  0.9999). So the reader should improve its reading without the writer as far as the moving writer lets it, and then
+  run away in confidence, because nothing closes the bracket.
+- Run V: `readback_contrast.py arms --ck S --arms cws_sym_wfrozen --seeds 0 32 --suffix _wfrozen` (new arm: `cws_sym`
+  with the writer's update switched off; everything else as `S_arms_sym`: checkpoint S, depth 3, 32 seeds, B = 512,
+  step size 3, 3.07M teacher strings and 3.07M samples of the frozen writer). Reference: `cws_sym` in `S_arms_sym`
+  (ends at `read2`, `read3` = 0.649, 0.381; `ll2`, `ll3` = -0.515, -1.112; `tread - oread` below 0.003 at both levels;
+  at the checkpoint: 0.623, 0.259; -0.497, -0.963; 0.172, 0.185). Medians over seeds.
+  - V1 (fairly sure): the reader improves without the writer: `read2` >= 0.639 and `read3` >= 0.37 at the end, and
+    `read3` >= 0.33 at 0.15M samples (moving writer: 0.351 there).
+  - V2 (fairly sure): the bracket stays open: `tread2 - oread2` >= 0.085 and `tread3 - oread3` >= 0.09 at the end.
+  - V3 (unsure about the size): the reader runs away in confidence: `ll2` <= -0.60 and `ll3` <= -1.40 at the end.
+  - V4 (the README's second half; fairly sure): from 0.3M samples on, `ll3` with the frozen writer is below `ll3`
+    with the moving writer at every evaluation. Note that with the moving writer `ll3` also falls below its checkpoint
+    value, so "approaches its Bayesian prediction" can hold only relative to the frozen writer.
+  - V5 (check of the arm): the writer's rules and the loss stay at their checkpoint values (`valid2`, `valid3`, `loss`
+    within 0.005 of the first row).
+  - No kill line: a read-out on an existing learner. If V1 fails because the reading collapses (tables without a
+    restoring force), the reader needs the writer to keep its reading, which would be "improve each other" in a
+    stronger sense than V4.
+
 Results of all runs: `experiments/READBACK_CONTRAST_RESULTS.md` (every prediction above marked held or failed).

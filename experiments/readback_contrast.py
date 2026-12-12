@@ -23,7 +23,8 @@ table takes the same two-phase step as the writer's (`cws_hebb`: only the Hebb p
 read equally often from own samples. In phase 2 it starts from the Sleep-trained reader of the checkpoint, from blank at U = V (a shared
 start; `cws_symi`: independent starts). `cws_sym_replay` is `cws_sym` offline: the first term re-reads the stored strings of Watching.
 `cws_sym_ptwin` (phase 2) and `cws_sym_twin` (blank start) are `cws_sym` with the second term read from the samples of a twin, another seed
-that runs `cws_sym` on its own samples alongside (rows `...|twin`: the twin itself).
+that runs `cws_sym` on its own samples alongside (rows `...|twin`: the twin itself). `cws_sym_wfrozen` (phase 2) is `cws_sym` with the writer
+frozen at the checkpoint: the reader alone takes the step, on teacher strings and on the frozen writer's samples.
 Interventions on the top level before Practice (then `contrast`): the reader's table erased (`contrast_rflat`), the writer's table erased
 (`contrast_wflat`), the reader's states renamed (`contrast_rperm`).
 
@@ -71,13 +72,15 @@ def move(L, pos, neg, lr):
         L.V[l] += lr * d; L.balance(l)
 
 
-def follow(L, pos, neg, lr, hebb=False, eps=0.1):
+def follow(L, pos, neg, lr, hebb=False, eps=0.1, writer=True):
     """Writer and reader move together on separate weights: the reader's table takes the writer's two-phase step (hebb: only its Hebb part,
-    J_pos - J_neg) and its bias keeps every state read equally often from own samples (homeostasis; no state that wrote, no copy of V)."""
+    J_pos - J_neg) and its bias keeps every state read equally often from own samples (homeostasis; no state that wrote, no copy of V).
+    writer=False: the writer stays as it is and the reader alone takes the step."""
     G = L.tables()
     for l in range(L.D):
         dJ = pos[l][0] - neg[l][0]; dm = (pos[l][1] - neg[l][1])[:, :, None, None] * G[l]
-        L.V[l] += lr * (dJ - dm); L.balance(l); L.U[l] += lr * (dJ if hebb else dJ - dm); L.bU[l] -= eps * np.log(K * neg[l][1])
+        if writer: L.V[l] += lr * (dJ - dm); L.balance(l)
+        L.U[l] += lr * (dJ if hebb else dJ - dm); L.bU[l] -= eps * np.log(K * neg[l][1])
 
 
 def tie(L):
@@ -109,7 +112,7 @@ def tied_copy(L):
     Lt = copy.deepcopy(L); tie(Lt); return Lt
 
 
-ARMS = ('contrast', 'contrast_twin', 'contrast_stale', 'contrast_teacher', 'contrast_lag', 'cws', 'cws_frozen', 'cws_sleep', 'em', 'teacher', 'cws_wrote', 'cws_replay', 'contrast_ptwin', 'contrast_rflat', 'contrast_wflat', 'contrast_rperm', 'cws_sym', 'cws_hebb', 'cws_sym_replay', 'cws_sym_ptwin')
+ARMS = ('contrast', 'contrast_twin', 'contrast_stale', 'contrast_teacher', 'contrast_lag', 'cws', 'cws_frozen', 'cws_sleep', 'em', 'teacher', 'cws_wrote', 'cws_replay', 'contrast_ptwin', 'contrast_rflat', 'contrast_wflat', 'contrast_rperm', 'cws_sym', 'cws_hebb', 'cws_sym_replay', 'cws_sym_ptwin', 'cws_sym_wfrozen')
 
 
 def arm_step(arm, L, w, rng, B, lr, st):
@@ -133,8 +136,8 @@ def arm_step(arm, L, w, rng, B, lr, st):
         if arm == 'cws': tie(L)
         if arm == 'cws_sleep': L.sleep(k, xo, lr)
         return B, B
-    if arm in ('cws_sym', 'cws_hebb'):                      # as cws, but the reader keeps weights of its own and takes the same local step as the writer
-        xo = L.write(rng, B)[1]; pos = read_stats(L, w.sample(rng, B)[1], rng); follow(L, pos, read_stats(L, xo, rng), lr, arm == 'cws_hebb'); return B, B
+    if arm in ('cws_sym', 'cws_hebb', 'cws_sym_wfrozen'):   # as cws, but the reader keeps weights of its own and takes the same local step as the writer (wfrozen: the reader alone moves)
+        xo = L.write(rng, B)[1]; pos = read_stats(L, w.sample(rng, B)[1], rng); follow(L, pos, read_stats(L, xo, rng), lr, arm == 'cws_hebb', writer=arm != 'cws_sym_wfrozen'); return B, B
     if arm == 'cws_sym_ptwin':                              # cws_sym with the second term from a twin that itself runs cws_sym on its own samples
         L2 = st['src']; follow(L2, read_stats(L2, w.sample(rng, B)[1], rng), read_stats(L2, L2.write(rng, B)[1], rng), lr)
         follow(L, read_stats(L, w.sample(rng, B)[1], rng), read_stats(L, L2.write(rng, B)[1], rng), lr); return B, B

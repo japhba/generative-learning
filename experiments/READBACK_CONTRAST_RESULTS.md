@@ -1195,3 +1195,194 @@ What it shows:
   reader. The runs under the learned verdict are of this kind.
 - With the complete code own samples improve the reading of the top level less than passed foreign strings do (0.33
   against 0.38 at the stall, 0.13 against 0.38 at the unwritten level).
+
+## Are the samples of the practiced learner still like teacher strings on the surface? (12 Dec, protocol: twenty-ninth addition; `dialect_surface.py`, files `*_surface*`, `k*_W_train_end*`, folder `dialect_positives_b10`)
+
+Statistic, as in the earlier note: the squared distance between the frequency vectors of N = 200,000 own samples and
+N teacher strings, over the same distance between two sets of N teacher strings (1: not told apart at this N), for
+single tokens and for all 351 pairs of tokens. For the positives of the arms: 50,000 passed strings per set.
+Distance of a pair table: total-variation distance between the own and the teacher's joint frequencies of two
+tokens; two sets of teacher strings give 0.0035 in the mean over the pairs and 0.0064 for the largest. Medians
+[quartiles] over 16 seeds. Checkpoints of `acc_own` (homeostasis) after 100, 300 and 3,000 steps of 256 accepted
+strings; the last row of each learner is the end of `acc_own_free`.
+
+| learner | practice on own passed samples | single tokens | pairs of tokens | pairs, passed own against passed teacher strings | pairs, a twin's samples against own | distance of a pair table, mean | largest |
+|---|---|---|---|---|---|---|---|
+| 3 root states | after Watching | 1.62 [1.35, 1.77] | 1.40 [1.27, 1.45] | 1.47 [1.25, 1.65] | 1.73 [1.63, 1.95] | 0.0037 [0.0036, 0.0038] | 0.0083 [0.0077, 0.0093] |
+| 3 root states | 100 steps | 2.73 [2.49, 3.39] | 3.41 [3.11, 4.03] | 2.51 [2.23, 2.85] | 6.13 [5.29, 7.45] | 0.0060 [0.0057, 0.0063] | 0.019 [0.019, 0.022] |
+| 3 root states | 300 steps | 4.34 [3.80, 4.69] | 36.7 [29.3, 44.1] | 17.7 [15.6, 22.3] | 68.6 [58.9, 88.8] | 0.019 [0.017, 0.021] | 0.065 [0.060, 0.078] |
+| 3 root states | 3,000 steps | 6.29 [5.20, 11.0] | 601 [575, 684] | 214 [207, 248] | 1,247 [1,156, 1,296] | 0.077 [0.076, 0.082] | 0.237 [0.220, 0.264] |
+| 3 root states | 3,000 steps, no homeostasis | 73,072 [61,079, 78,955] | 56,021 [52,803, 68,326] | 16,897 [15,010, 19,214] | 112,756 [101,410, 145,821] | 0.734 [0.710, 0.749] | 0.848 [0.839, 0.854] |
+| 6 root states | after Watching | 1.64 [1.34, 1.77] | 1.36 [1.27, 1.46] | 1.45 [1.33, 1.51] | 1.75 [1.66, 1.86] | 0.0037 [0.0036, 0.0038] | 0.0081 [0.0074, 0.0092] |
+| 6 root states | 100 steps | 3.39 [2.84, 3.68] | 4.29 [3.95, 4.63] | 10.1 [7.43, 11.6] | 7.83 [6.77, 8.37] | 0.0066 [0.0064, 0.0068] | 0.022 [0.019, 0.025] |
+| 6 root states | 300 steps | 7.59 [3.68, 13.1] | 48.8 [45.0, 57.9] | 41.9 [31.0, 52.0] | 93.3 [81.2, 117] | 0.022 [0.021, 0.025] | 0.077 [0.067, 0.088] |
+| 6 root states | 3,000 steps | 20.3 [4.83, 57.2] | 754 [700, 836] | 307 [266, 437] | 1,547 [1,345, 1,591] | 0.092 [0.089, 0.096] | 0.263 [0.244, 0.275] |
+| 6 root states | 3,000 steps, no homeostasis | 42,607 [39,262, 47,874] | 32,385 [29,156, 35,018] | 8,901 [8,102, 9,705] | 57,995 [51,684, 68,149] | 0.594 [0.573, 0.618] | 0.808 [0.798, 0.823] |
+| with problems | after Watching | 1.54 [1.42, 1.93] | 1.34 [1.29, 1.53] | 1.40 [1.27, 1.47] | 1.79 [1.58, 1.90] | 0.0036 [0.0035, 0.0038] | 0.0078 [0.0074, 0.0090] |
+| with problems | 100 steps | 35.0 [17.9, 44.6] | 24.9 [15.9, 31.9] | 173 [164, 219] | 43.2 [40.4, 45.0] | 0.015 [0.013, 0.017] | 0.044 [0.039, 0.052] |
+| with problems | 300 steps | 106 [76.1, 121] | 190 [152, 226] | 759 [544, 836] | 370 [295, 448] | 0.044 [0.038, 0.048] | 0.129 [0.119, 0.144] |
+| with problems | 3,000 steps | 9.73 [8.34, 12.3] | 1,270 [1,128, 1,392] | 535 [479, 1,049] | 2,690 [2,326, 2,885] | 0.103 [0.096, 0.111] | 0.375 [0.361, 0.407] |
+| with problems | 3,000 steps, no homeostasis | 52,929 [43,428, 57,644] | 42,352 [37,496, 44,721] | 12,031 [10,809, 13,053] | 82,634 [77,574, 93,582] | 0.677 [0.668, 0.683] | 0.829 [0.824, 0.834] |
+
+Which pairs (statistic for pairs inside a level-1 group, inside a level-2 group from two level-1 groups, across
+level-2 groups), after 3,000 steps with homeostasis: 3 root states: 8.20, 1,101, 512; 6 root states: 19.9, 1,340, 623; with problems: 11.0, 3,171, 812.
+
+Teacher strings interleaved, and credited at every level (no homeostasis in these arms):
+
+| arm (with problems, 8 seeds) | `top_right` | `solve_min` | loss | single tokens | pairs | pairs, passed against passed | distance of a pair table, mean | largest |
+|---|---|---|---|---|---|---|---|---|
+| own share 3/4 | 0.568 | 0.110 | 1.50 | 188 [171, 233] | 105 [95.2, 120] | 40.0 [35.7, 45.3] | 0.035 [0.033, 0.039] | 0.083 [0.077, 0.092] |
+| own share 0.9 | 0.802 | 0.176 | 2.64 | 902 [779, 1,004] | 482 [401, 588] | 165 [131, 187] | 0.076 [0.067, 0.083] | 0.145 [0.132, 0.173] |
+
+Ten times as many accepted strings per step (same learning rate and number of steps; `acc_own`, homeostasis):
+
+| accepted strings per step (3 root states) | steps | pairs | pairs, passed against passed | distance of a pair table, mean | largest |
+|---|---|---|---|---|---|
+| 256 | 100 | 3.41 [3.11, 4.03] | 2.51 [2.23, 2.85] | 0.0060 [0.0057, 0.0063] | 0.019 [0.019, 0.022] |
+| 256 | 300 | 36.7 [29.3, 44.1] | 17.7 [15.6, 22.3] | 0.019 [0.017, 0.021] | 0.065 [0.060, 0.078] |
+| 256 | 3,000 | 601 [575, 684] | 214 [207, 248] | 0.077 [0.076, 0.082] | 0.237 [0.220, 0.264] |
+| 2,560 | 100 | 1.30 [1.25, 1.41] | 1.46 [1.31, 1.53] | 0.0036 [0.0035, 0.0037] | 0.0083 [0.0074, 0.0089] |
+| 2,560 | 300 | 2.58 [2.14, 3.12] | 2.03 [1.66, 2.71] | 0.0053 [0.0046, 0.0057] | 0.016 [0.014, 0.017] |
+| 2,560 | 3,000 | 207 [166, 233] | 71.5 [65.5, 82.0] | 0.045 [0.043, 0.048] | 0.137 [0.128, 0.150] |
+
+The reruns that stored the end states give the stored rows (432 of 432 rows for each of the three `acc_own_free`
+runs, 216 of 216 for the own share of 3/4).
+
+Predictions:
+- S1 held in its first part and failed in the second. At W the pair statistic is 1.40, 1.36 and 1.34 (below 3). Single tokens do not stay below
+  5: 6.29 (3 states) and 20.3 (6 states) at the end, and with problems 35.0 and 106 after 100 and 300 steps (9.73 at the end).
+- S2 held. The pair statistic rises from W through 100 and 300 steps to the end for each learner, to 601, 754 and
+  1,270. On paper 3, 17 and several hundred for the three times; measured with 3 states 3.41, 36.7 and 601.
+- S3 held. Passed own samples against passed teacher strings: 1.47, 1.45, 1.40 at W and 214, 307, 535 at the end.
+- S4 held. A twin's samples against the learner's own: 1.73, 1.75, 1.79 at W and 1,247, 1,547, 2,690 at the end.
+- S5 held, by three orders of magnitude: without homeostasis single tokens (73,072, 42,607, 52,929) and pairs
+  (56,021, 32,385, 42,352); a pair table is 0.734, 0.594 and 0.677 away from the teacher's in the mean.
+- S6 failed. With an own share of 3/4 the pair statistic is 105 and the single-token statistic 188, where I had
+  predicted below 3 and below 5. I had overlooked that the mixed arm runs without homeostasis, so single tokens
+  drift in first order; the teacher's quarter holds the distance of a pair table at 0.035.
+- S7 held for the commitment and the loss and failed for the surface. Own share 0.9: `top_right` 0.802 (on paper
+  0.81), `solve_min` 0.176, population loss 2.64 nats; pair statistic 482, single tokens 902, distance of a pair
+  table 0.076.
+- S8 held for the commitment and failed for the surface. With 2,560 accepted strings per step `valid3` ends at 0.967
+  (at least 0.9 in 16 of 16 seeds; it passes 0.6 after 280 steps, as with 256 strings per step). The distance of a
+  pair table at the end is 0.045 and the pair statistic 207, where I had predicted below 0.02 and below 30.
+
+What it shows:
+- Where practice starts, own samples and teacher strings are alike in single tokens and in pairs, for the positives
+  as well. The Setting's surface condition holds there.
+- Practice on own passed samples ends it. After 3,000 steps a pair table of own samples is 0.08 to 0.10 away from
+  the teacher's in the mean and 0.24 to 0.38 at the most, twenty to thirty times what two sets of teacher strings
+  differ by. The deviation is in the forms, which the verdict does not see: it sits in pairs of tokens from two
+  level-1 groups and not in pairs inside one group, as the argument on paper says. The passed own samples differ
+  from passed teacher strings in the same way, and a twin's samples from the learner's own.
+- Without homeostasis, the arm in which every seed commits, the learner ends on few strings: a pair table is 0.6 to
+  0.7 away from the teacher's. (The runs under the learned verdict are without homeostasis as well; their end
+  states were not stored.)
+- Interleaved teacher strings limit it and do not remove it: at an own share of 0.9, where the learner commits to
+  0.80 at a loss of 2.6 nats, the distance is as large as after own-only practice with homeostasis.
+- It is not only a diffusion. Ten times the batch makes the deviation above the floor nine times smaller after 300
+  steps (0.0017 against 0.016), as a diffusion would, but only 1.8 times smaller at the end (0.041 against 0.074),
+  after the top has committed. A row's largest form probability goes from 0.35 to 0.82 with 256 strings per step
+  and to 0.64 with 2,560.
+- So the learner of this section meets the surface condition before practice and not after it, in every arm run.
+
+Looked at after the fact (`dialect_forms_code.py`; 16 seeds, the checkpoints above, 3 root states unless said; nothing
+was predicted):
+- The forms are not selected by how reliably their tokens are written: a row's most probable form is its most
+  reliable one in 0.34 (256 per step) and 0.38 (2,560) of the rows, with three forms to choose from.
+- The forms become a code. In own passed samples, how much the form of a level-1 state tells about the level-2 state
+  that wrote it, given the class (mutual information, at most ln 3 = 1.10 nats): 0.009 after Watching, 0.14 after
+  300 steps and 0.54 at the end (0.03 and 0.31 with 2,560 strings per step). Each form stays as frequent as the
+  others (entropy 1.098 throughout, with homeostasis), so the three states that give a child the same class come to
+  write it in three different forms.
+- The reader reads that code. Redraw the forms of a passed own string (shift the three tokens of every level-1
+  group by a random letter; classes and the verdict are unchanged) and read it as in the credit step: the level-2
+  state that wrote is read with probability 0.931 against 0.932 after Watching (no difference), 0.985 against 0.976
+  after 300 steps and 0.996 against 0.970 at the end (0.994 against 0.985 with 2,560 strings per step). So after
+  practice a string is credited in part by its forms, to the state that prefers them, which sharpens that state's
+  forms further: a loop of Sleep and credit at read states, started by the diffusion. I did not test the loop
+  beyond these two measurements.
+- The other two learners at the end of `acc_own`: with 6 root states the form tells 0.59 nats and the reading goes
+  from 0.996 to 0.964 with the forms redrawn. With problems the form tells 0.86 nats (a row's largest form
+  probability 0.97) and the reading goes from 0.987 to 0.464: the learner reads more than half of its own valid
+  strings wrongly at level 2 once their forms are redrawn. After Watching the redrawing changes nothing in either
+  (0.939 against 0.939, 0.933 against 0.933).
+
+### Passed own samples credited at the top level only (protocol: additions of 17:46, 17:51 and 17:59 UK; folder `dialect_positives_top`)
+
+`--top_only`: the wake step on passed strings moves the root's table only; Sleep as before. 16 seeds, 3,000 steps of
+256 accepted strings, from W. Medians [quartiles]; "both levels" are the stored runs of the twenty-second and
+twenty-fourth additions.
+
+| learner, positives | credit | top-level triples that are rules (`valid3`) | own samples that pass | population loss (nats) | pairs of tokens against teacher strings | `read2` at the end |
+|---|---|---|---|---|---|---|
+| 3 root states, own, homeostasis | top only | 0.864 [0.856, 0.868] | 0.064 | 1.55 [1.53, 1.57] | 1.49 [1.42, 1.59] | 0.624 |
+| 3 root states, own, homeostasis | both levels | 0.971 [0.966, 0.974] | 0.233 | 10.2 [9.8, 10.3] | 601 [575, 684] | 0.630 |
+| 3 root states, teacher strings that pass | top only | 0.403 [0.396, 0.423] | 0.032 | 0.655 | | 0.623 |
+| 3 root states, a twin's passing samples (equal stage) | top only | 0.401 [0.395, 0.417] | 0.032 | 0.657 | | 0.624 |
+| 3 root states, noise-free strings | top only | 0.398 [0.393, 0.423] | 0.033 | 0.656 | | 0.624 |
+| 6 root states, own, homeostasis | top only | 0.875 [0.864, 0.876] | 0.066 | 1.41 [1.35, 1.55] | 1.52 [1.38, 1.56] | 0.624 |
+| 6 root states, own, homeostasis | both levels | 0.922 [0.731, 0.973] | 0.222 | 11.1 [10.6, 11.3] | 754 [700, 836] | 0.628 |
+| 6 root states, teacher strings that pass | top only | 0.574 [0.564, 0.577] | 0.044 | 0.564 | | 0.623 |
+| 6 root states, a twin's passing samples (equal stage) | top only | 0.570 [0.549, 0.576] | 0.043 | 0.570 | | 0.623 |
+| 6 root states, noise-free strings | top only | 0.569 [0.549, 0.578] | 0.044 | 0.565 | | 0.624 |
+
+After Watching: `valid3` 0.34 and 0.41, pass rate 0.028 and 0.033, loss 0.683 and 0.627, pair statistic 1.40 and 1.36,
+`read2` 0.624.
+
+With problems (`top_right`: the root's mass on rules of its problem; `solve_min`: a sample solves its problem,
+lowest of the three problems; after Watching 0.111 and 0.0085, loss 0.683):
+
+| positives | credit | `top_right` | `solve_min` | population loss | single tokens | pairs inside a level-1 group | pairs from two level-1 groups, inside a level-2 group / across | `read2` at the end |
+|---|---|---|---|---|---|---|---|---|
+| own, no homeostasis | top only | 0.976 [0.973, 0.979] | 0.073 [0.072, 0.075] | 6.56 [6.48, 6.63] | 49.0 | 7,181 | 24.7 / 24.5 | -0.02 |
+| own, homeostasis | top only | 0.407 [0.346, 0.414] | 0.0039 [0.0013, 0.0072] | 1.43 | 2.04 | 27.2 | 1.54 / 1.52 | 0.624 |
+| teacher strings that pass | top only | 0.111 | 0.0085 | 0.683 | | | | 0.625 |
+| own, no homeostasis | both levels | 0.997 | 0.257 | 21.1 | 52,929 | 46,413 | 45,809 / 39,893 | 0.049 |
+| own, homeostasis | both levels | 0.982 [0.677, 0.985] | 0.219 [0.002, 0.225] | 17.2 | 9.73 | 11.0 | 3,171 / 812 | 0.189 |
+
+Predictions:
+- S9 failed in its first part and held in the others. 3 root states: `valid3` ends at 0.864 (predicted at least
+  0.9), with every seed on three rules of one class (16 of 16; between 0.84 and 0.88). The pair statistic is 1.49,
+  the single-token statistic 1.47 and the mean distance of a pair table 0.0038 (0.0037 after Watching); the form of
+  a level-1 state tells 0.004 nats about the level-2 state that wrote; the reading of passed own strings is 0.958
+  as written and 0.958 with the forms redrawn; the population loss ends at 1.55 nats (10.2 with credit at both
+  levels). 6 root states: `valid3` 0.875 (at least 0.8 in 14 of 16 seeds, the 14 that end on six rules of two
+  classes; with credit at both levels 8 of 16 reached 0.9), pair statistic 1.52.
+  A likely reason for the 0.86, not tested: the rows of level 2 keep their noise, so the reader, which follows the
+  writer in Sleep, misreads 4 % of the level-2 states of passed own strings (it reads 0.958 of them against 0.996
+  with credit at both levels), and that share of the root's credit goes to other states: 0.958^3 = 0.88.
+- S10 held. With 3 root states the three foreign sources end at 0.40 (below 0.6) and with 6 at 0.57 (below 0.75);
+  own is above each of them in 16 of 16 seeds in `valid3`, and in the pass rate in at least 15 of 16 (0.064 against
+  0.032, 0.066 against 0.044). The population loss of the teacher arm ends at 0.655 and 0.564, below own (1.55, 1.41) in 16 of 16 seeds.
+- S11 held for own candidates and failed in the median for a twin's. Best of 64 own candidates: 0.903 [0.879, 0.920]
+  (3 root states) and 0.925 [0.905, 0.938] (6). With a twin's candidates: 0.879 [0.484, 0.890] and 0.834 [0.797,
+  0.899]. With 3 root states and homeostasis there are three sets of rules a learner can end on, and in 10 of the 16
+  seeds the twin ended on the learner's own (4 of 16 with credit at both levels). Where it did not (6 seeds): own
+  0.918, twin 0.469, and the learner's own check accepts 0.006 of the twin's passing samples; where it did: 0.895
+  and 0.886. With 6 root states, twins that share three or four of the six rules (10 seeds): own 0.923, twin 0.799.
+- S12 failed in one part. With problems and no homeostasis the top commits in 16 of 16 seeds (`top_right` 0.976),
+  `solve_min` is 0.073 against 0.0085 for the teacher arm (above in 16 of 16), the loss ends at 6.6 nats, and pairs
+  inside a level-1 group tell own samples from teacher strings (statistic 7,181; a pair table 0.32 away). Pairs from
+  two level-1 groups do so as well, where I had predicted below 3 (24.7 and 24.5). The reading of teacher strings at
+  level 2 falls to chance (-0.02 from 0.62), although no level-2 row was credited: the root ends writing one
+  level-2 state per child and problem, and the reader follows in Sleep. With homeostasis the top does not commit
+  (`top_right` 0.41, at least 0.8 in 0 of 16 seeds; `solve_min` 0.004, below the teacher arm in 15 of 16), and the
+  pair statistic is 3.6.
+
+What it shows:
+- Without problems there is an arm that meets the surface condition after practice: credit the passed own samples
+  only at the level where the choice is open, and keep homeostasis. Single tokens and pairs stay as after Watching,
+  no code is written into the forms, and the reading of teacher strings stays where it was (0.624).
+- In that arm own passed samples still beat passed strings of the teacher, of a twin of equal stage and of the
+  noise-free world, in every seed: 0.86 against 0.40 of top-level triples are rules (3 root states), and twice as
+  many own samples pass (0.064 against 0.032). In context own candidates beat those of a twin with other rules
+  (0.92 against 0.47).
+- The price that is left is coverage: the population loss rises from 0.68 to 1.55 nats (3 root states; a top that
+  writes three of the nine rules and nothing else pays up to ln 3 = 1.10), where passed teacher strings leave it at
+  0.66. The loss of 10 nats and more of
+  the earlier arms came from the lower level, not from the commitment.
+- The top is less sharp than with credit at both levels (0.86 against 0.97) and the pass rate lower (0.064 against
+  0.23), because the lower level keeps its noise.
+- With problems no arm has both: one rule per problem cannot be held under homeostasis, and without homeostasis the
+  root fixes the forms of its children, which shows in pairs of tokens and loses the reader.

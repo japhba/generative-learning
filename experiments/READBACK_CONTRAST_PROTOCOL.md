@@ -1073,4 +1073,111 @@ if it was read at least half as often as the most frequent triple of its table. 
 - K6 (fairly sure). Without problems practice ends as with the first memory: `valid3` below 0.6 at the end in at
   least 10 of 16 seeds, for 3 and for 6 states.
 
+## Twenty-ninth addition (12 Dec, 17:14 UK; read: everything above; nothing of this addition run): are the samples of the practiced learner still like teacher strings on the surface?
+
+The README's Setting asks that own samples and teacher strings are alike on the surface, down to second-order
+statistics of the tokens. The note so far only argues that the top-level commitment shows in no statistic of fewer
+than four tokens. That leaves out what own-only positives do to the choices the verdict does not see.
+
+On paper. In a passed string the form a of a state is free: a group's tokens (a, a - s, a + s) sum to zero for every
+a, and so do the letters of a state's children. By the identity of the twenty-first addition the expected credit of
+passed own samples is the gradient of the pass rate, which does not depend on the forms. So the expected update of a
+row's form probabilities is zero and every row does a random walk. Per step a logit moves with standard deviation
+(lr / B) sqrt(tot p (1 - p)), with tot the visits of the row in a step and p = 1/3: 0.029 at level 2 (tot = 256 / 9)
+and 0.051 at a root with three states (tot = 256 / 3). After 100, 300 and 3,000 steps that is 0.29, 0.51 and 1.6 at
+level 2. Homeostasis holds the mean over the states of a parent flat, not the single rows.
+Tokens: singles, and pairs inside one level-1 group, stay flat under homeostasis (they depend on the mean over the
+parent's states only). A pair of tokens in two different level-1 groups deviates in second order in the rows'
+deviations, by about sigma^2 / 3 per cell with sigma the standard deviation of a row's form probabilities (0.064,
+0.11 and about 0.25 at the three times): 0.0014, 0.004 and 0.02 against a cell value of 1/9. Two sets of 200,000
+teacher strings differ by 0.001 per cell. The statistic of the earlier note (squared distance of the frequency
+vectors of own samples and teacher strings, over the same distance between two sets of teacher strings; 1 means not
+told apart at this N) should then be near 3, 17 and several hundred for pairs.
+With teacher strings interleaved the rows are pulled back: for the learner with problems and an own share of 3/4
+the stationary standard deviation of a logit is 0.15, the deviation per cell 0.0004, the statistic about 1.2.
+
+Measurement (`dialect_surface.py`): N = 200,000 strings per set, 16 seeds, learners with 3 and 6 root states and
+with problems; checkpoints W, M100, M300 (after 100 and 300 steps of `acc_own`) and P (after 3,000 steps); statistic
+as above for single tokens and for all 351 pairs of tokens; the same for passed own samples against passed teacher
+strings (the positives of the arms; N = 50,000 passed strings per set), and for a twin's samples in place of teacher
+strings. End states of `acc_own_free` and, with problems, of `acc_own_mix:0.75` are stored by rerunning these arms
+with `--save_end` (the reruns have to give the stored rows).
+- S1 (fairly sure). At W the pair statistic is below 3 in the median over seeds for each of the three learners, and
+  the statistic of single tokens below 5 at every checkpoint (the arms W to P have homeostasis).
+- S2 (fairly sure of the direction, unsure of the size). The pair statistic rises from W through M100 and M300 to P
+  in the median for each learner, and is above 30 at P.
+- S3 (fairly sure). The same for the positives: passed own samples against passed teacher strings, pair statistic
+  above 30 at P and below 3 at W.
+- S4 (fairly sure). At P a twin's samples are told apart from the learner's own by pairs as well (statistic above
+  30), at W they are not (below 3).
+- S5 (fairly sure). Without homeostasis (`acc_own_free` at the end) single tokens tell own samples from teacher
+  strings as well: statistic above 30 for singles and for pairs, for each learner.
+- S6 (unsure: the estimate above ignores the partly committed root). With problems and an own share of 3/4 the pair
+  statistic at the end is below 3 and the single-token statistic below 5 in the median.
+
+If S2 holds, the practiced learner of this section does not meet the Setting's surface condition, and what restores
+it (S6) is the arm that commits only in part.
+
+Added 17:18 UK, before the run it is about (read so far of this addition: one test job, seed 0, 3 root states,
+N = 20,000: pair statistic 1.08 at W and 70.6 at P; nothing else). If S2 and S6 hold, the share of 3/4 keeps the
+surface and commits only in part (`top_right` 0.57). On paper a share of 0.9 does better on both: the fixed point of
+the own-share law has weight 0.933 on the main class of every child, so `top_right` = 0.933^3 = 0.81; the teacher's
+tenth pulls the form rows back with a stationary standard deviation of 0.24 of a logit, a deviation per cell of
+0.0009 and a pair statistic near 2. Run: `acc_own_mix:0.9`, with problems, seeds 0 to 7, 3,000 steps, end state
+stored.
+- S7 (fairly sure of the first two, unsure of the last). With an own share of 0.9, at the end and in the median:
+  `top_right` between 0.7 and 0.9 and `solve_min` at least 0.15; pair statistic below 5 and single-token statistic
+  below 5; population loss between 2 and 8 nats (0.80, 1.5 and 23 at shares 0.5, 0.75 and 1).
+
+Added 17:31 UK, before the run it is about (read so far of this addition: all of S1 to S7; S6 and the surface part
+of S7 failed, and I had overlooked that the mixed arm runs without homeostasis, so its single tokens drift in first
+order). Is the drift of the forms a diffusion, as argued above, or a part of the rule? If it is a diffusion, its
+variance per step falls with the number of accepted strings per step while the expected update, and with it the
+commitment, stays. Run: 3 root states, `acc_own` from W with homeostasis, 2,560 accepted strings per step in place
+of 256 (same learning rate and 3,000 steps, so ten times the strings), 16 seeds, in a checkpoint folder of its own
+(`/ceph/scratch/jbauer/dialect_positives_b10`).
+- S8 (unsure). At the end `valid3` is at least 0.9 in the median, as with 256 strings per step (0.97). The mean
+  total-variation distance of a pair table from the teacher's is below 0.02 (0.077 with 256 strings per step; on
+  paper a tenth of it) and the pair statistic at N = 200,000 below 30 (601 with 256; on paper near 7).
+
+Added 17:46 UK, before the run it is about (read so far: all of S1 to S8 and the two measurements on the forms that
+are in the results file: the forms of level-1 states become a code for the level-2 state that wrote them, and the
+reader reads by it). The code sits in the rows of level 2, which the verdict does not need to change: the choice
+that is open is at the top. Run: `acc_own` from W with homeostasis, the passed own samples credited at the top level
+only (`--top_only`; Sleep as before), 256 strings per step, 3,000 steps, 16 seeds, 3 and 6 root states, in a
+checkpoint folder of its own (`/ceph/scratch/jbauer/dialect_positives_top`).
+On paper: the rows of level 2 are not touched, so their forms stay flat. At the root the forms of the level-2
+states are free as well; with 3 root states on three forms of one class, homeostasis leaves each row no freedom
+(each of its three forms has to be used equally), with 6 root states two rows share a class and can split its forms.
+- S9 (fairly sure for 3 root states, unsure for 6). 3 root states: `valid3` at the end at least 0.9 in the median;
+  pair statistic below 3 and single-token statistic below 3 at the end (N = 200,000); mean distance of a pair table
+  below 0.005; the form of a level-1 state tells less than 0.02 nats about the level-2 state that wrote, and the
+  reading of passed own strings changes by less than 0.005 when the forms are redrawn; population loss at the end
+  below the 10.2 nats of the credit at both levels. 6 root states: `valid3` at least 0.8 in the median, and the pair
+  statistic below 30 (754 with credit at both levels).
+
+Added 17:51 UK, before the runs it is about (read: S9; with credit at the top level only the top commits in 16 of
+16 seeds for 3 and for 6 root states, `valid3` ends at 0.86 and 0.87, pairs and single tokens stay as after
+Watching, and the population loss ends at 1.6 and 1.4 nats). Is the difference between own and foreign positives
+still there under this credit? Runs, same folder: `acc_teacher`, `acc_twin` and `acc_clean` with `--top_only`,
+16 seeds, 3 and 6 root states; `cross` at the new P checkpoints (practice in context).
+- S10 (fairly sure). Passed teacher strings, a twin's passed samples (equal stage) and noise-free strings leave
+  `valid3` at the end below 0.6 with 3 root states and below 0.75 with 6, in the median; own is above each of them
+  in at least 14 of 16 seeds. The population loss of the teacher arm ends below that of the own arm.
+- S11 (fairly sure for 3 root states). In context at the new P: the best of 64 own candidates passes at 0.9 or more
+  for both learners; with a twin's candidates below 0.8 for 3 root states.
+
+Added 17:59 UK, before the runs it is about (read: S10 held; S11 held for own candidates and failed in the median
+for a twin's, because in 10 of 16 seeds the twin ended on the learner's three rules; where it did not, 0.47 against
+0.92). The learner with problems under credit at the top level only. Runs, same folder: `acc_own` (homeostasis),
+`acc_own_free` (none) and `acc_teacher`, `--labeled --top_only`, 16 seeds; surface statistics at the ends.
+On paper: with one rule per problem homeostasis cannot be met at the root (twenty-second addition), and without
+it nothing holds the forms of the level-2 states that the root writes: a row is visited 85 times a step, so its
+form logits walk 0.05 a step, 2.8 in 3,000 steps, and the classes of the level-1 groups, which the forms of level 2
+set, are then no longer uniform. That shows in pairs of tokens inside a level-1 group, in first order.
+- S12 (unsure). Without homeostasis: `top_right` at the end at least 0.8 in at least 14 of 16 seeds, and
+  `solve_min` above that of the teacher arm in 16 of 16 seeds; the statistic of pairs inside a level-1 group above
+  30, that of pairs from two level-1 groups below 3; population loss above 5 nats. With homeostasis: `top_right`
+  at least 0.8 in fewer than 14 of 16 seeds, and the pair statistic below 5.
+
 Results of all runs: `experiments/READBACK_CONTRAST_RESULTS.md` (every prediction above marked held or failed).

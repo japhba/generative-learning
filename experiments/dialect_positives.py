@@ -17,6 +17,9 @@ written for; the verdict also asks that the string shows the class of its proble
           passes if the triple of child states of every group, as the reader reads it, is one the learner has read in teacher strings
           at the checkpoint more often than a uniform draw would give (`mem2`: at least half as often as its table's most frequent
           triple); no homeostasis during practice
+          `--top_only`: passed strings are credited at the top level only (twenty-ninth addition); `--save_end`: store the end state
+          of every arm as checkpoint `E_<arm>` (for dialect_surface.py). `acc_own` overwrites `M100`, `M300` and `P`: give a run with
+          other settings a `--ckdir` of its own, with copies of the `W` checkpoints
   cross   a learner and its twin (seed ^ 1) at the same checkpoint: the own check and the best of P candidates on own strings, the twin's
           and the world's
 """
@@ -199,11 +202,12 @@ def train(job):
             while got < n and drawn < chunk * cfg['max_chunks']:
                 x, q = source(chunk); drawn += chunk; ok = accept(x, q); xs.append(x[ok]); qs.append(q[ok]); got += ok.sum()
             x, q = np.concatenate(xs)[:n], np.concatenate(qs)[:n]; A += len(x); G += drawn
-            if len(x): credit(L, x, q if lab else None, rng, lr * len(x) / n, range(1, D))    # credit where the learner reads the string
+            if len(x): credit(L, x, q if lab else None, rng, lr * len(x) / n, [D - 1] if cfg['top_only'] else range(1, D))    # credit where the learner reads the string
         k, xo = L.write(rng, n); L.sleep(k, xo, lr)                                             # the reader follows the writer
         if step in ev: rows.append(row())
         if arm == 'acc_own' and cfg['ck'] == 'W' and step in (100, 300): save(cfg, seed, f'M{step}', L)
     if arm == 'acc_own' and cfg['ck'] == 'W': save(cfg, seed, 'P', L)
+    if cfg['save_end']: save(cfg, seed, f"E_{name.replace(':', '_')}", L)                         # the end state of any arm, for dialect_surface.py
     rows[-1].update({k: v for k, v in L.top().items() if k in ('forms', 'shares')}); return rows                # which rule each root state ends on
 
 
@@ -229,7 +233,7 @@ def main():
     ap.add_argument('--D', type=int, default=3); ap.add_argument('--a', type=float, nargs='+', default=[0.925, 0.95, 0.95]); ap.add_argument('--B', type=int, default=512); ap.add_argument('--lr', type=float, default=3.0); ap.add_argument('--homeo', type=float, default=0.5)
     ap.add_argument('--p1', type=int, default=10_240_000); ap.add_argument('--seeds', type=int, nargs=2, default=[0, 16]); ap.add_argument('--arms', nargs='+', default=['acc_own', 'acc_twin', 'acc_clean', 'acc_teacher']); ap.add_argument('--procs', type=int, default=16); ap.add_argument('--suffix', default='')
     ap.add_argument('--n_test', type=int, default=16384); ap.add_argument('--n_own', type=int, default=8192); ap.add_argument('--trials', type=int, default=512)
-    ap.add_argument('--steps', type=int, default=3000); ap.add_argument('--n_use', type=int, default=256); ap.add_argument('--chunk', type=int, default=4096); ap.add_argument('--max_chunks', type=int, default=16)
+    ap.add_argument('--steps', type=int, default=3000); ap.add_argument('--n_use', type=int, default=256); ap.add_argument('--chunk', type=int, default=4096); ap.add_argument('--max_chunks', type=int, default=16); ap.add_argument('--save_end', action='store_true'); ap.add_argument('--top_only', action='store_true')
     cfg = vars(ap.parse_args()); os.makedirs(cfg['dir'], exist_ok=True); os.makedirs(cfg['ckdir'], exist_ok=True); seeds = range(*cfg['seeds'])
     jobs, fn = dict(watch=([(cfg, s) for s in seeds], watch), train=([(cfg, s, a) for a in cfg['arms'] for s in seeds], train), cross=([(cfg, s) for s in seeds], cross))[cfg['cmd']]
     assert not cfg['labeled'] or cfg['k_top'] == Q, 'a labeled learner has one root state per problem'

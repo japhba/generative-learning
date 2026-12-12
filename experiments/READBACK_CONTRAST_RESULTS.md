@@ -369,7 +369,8 @@ Level-3 rule by seed at the end: P3l 0.968 to 1.000; P3d 0.541, 0.944, 1.005, 0.
 | K9 | `cws_sym`: the median rule passes 0.5 at level 1, then 2, then 3, and level 3 within 4 times the samples of level 2 | held: cws_sym, samples at which the median rule passes 0.5 at levels 1, 2, 3: P3l 0.41M, 4.25M, 13.73M; P3d 0.41M, 4.25M, 20.29M |
 | kill P | `cws_sym` with the level-3 rule above 0.8 in fewer than 5 of 8 seeds in both P3 runs | not met: cws_sym with the level-3 rule above 0.8: P3l 8, P3d 7 of 8 (kill if below 5 in both) |
 
-Weighted readings (R2: depth 2, dense top, 16 seeds, 32.8M samples; R3l: depth 3, top wired, 8 seeds, 32.8M samples;
+Weighted readings (R2: depth 2, dense top, 16 seeds, 32.8M samples; R3l: depth 3, top wired, 8 seeds, 65.5M samples;
+samples count teacher strings and dreams alike: half of each in `rwsP`, teacher strings only in `rwswwP`;
 `rwsP`: P readings of every teacher string by the reader, the writer's wake step weighted by their likelihood weights,
 the reader trained on dreams as in classic wake-sleep; `rwswwP`: the reader trained on the same weighted readings, no
 dreams, so no own sample at all). R2, counted loss at the end, median [quartiles]:

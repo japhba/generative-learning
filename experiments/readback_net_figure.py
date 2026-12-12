@@ -13,6 +13,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
+from matplotlib.ticker import MaxNLocator
 from judged_wake_sleep import World, loglik as tree_loglik, theory
 from judged_wake_sleep_figure import plain, sina
 from readback_contrast_figure import load, curves, band, strength, checked, RES, A, BLUE, ORANGE, AQUA, MAGENTA, GREEN, RED, GRAY, LEVEL, TOTAL
@@ -54,12 +55,12 @@ def fig_stored():
     for arm in ('em', 'ws', 'cws_sym', 'exact'):
         c, ls, lab = ARM[arm]; q = np.array([np.quantile(end(S[N], arm), (0.25, 0.5, 0.75)) for N in SETS]); qf = np.quantile(fresh[arm], (0.25, 0.5, 0.75))
         P.fill_between(xs, q[:, 0], q[:, 2], color=c, alpha=0.2, lw=0); P.plot(xs, q[:, 1], color=c, ls=ls, marker='o', label=lab); P.errorbar([xf], [qf[1]], yerr=[[qf[1] - qf[0]], [qf[2] - qf[1]]], color=c, marker='o')
-    low = [med_curve(S[N], 'cws_sym')[1].min() for N in SETS]; P.plot(xs, low, color=MAGENTA, ls=':', marker='o', mfc='none', label='the same, lowest value along the run')
-    P.plot(xs[2:], D_FREE / (2 * xs[2:]), color='k', lw=0.8); P.annotate('free parameters / 2N', (xs[3], D_FREE / (2 * xs[3])), xytext=(-4, -4), textcoords='offset points', ha='right', va='top')
+    low = [med_curve(S[N], 'cws_sym')[1].min() for N in SETS]; P.plot(xs, low, color=MAGENTA, ls=':', marker='o', mfc='none', label='half own samples, read back: lowest value along the run')
+    P.plot(xs[2:], D_FREE / (2 * xs[2:]), color='0.4'); P.annotate('free parameters / 2N', (xs[3], D_FREE / (2 * xs[3])), xytext=(-4, -4), textcoords='offset points', ha='right', va='top')
     P.set_xscale('log'); P.set_yscale('log'); P.set_xticks(list(SETS) + [xf]); P.set_xticklabels([f'{N:,}' for N in SETS] + ['fresh']); P.minorticks_off(); plain(P, [0.003, 0.01, 0.03, 0.1, 0.3, 1, 3])
     P.set_xlabel('stored teacher strings N'); P.set_ylabel('population loss at the end, nats'); P.set_title('(a) Loss after 16.4M presentations')
     for arm in ('em', 'ws', 'cws_sym', 'exact'): c, ls, _ = ARM[arm]; x, _, y = med_curve(S[65536], arm); band(Q, x, y, c, ls=ls)
-    x, m, _ = med_curve(load('B_mix_sym')[1], 'cws_sym', fr=0.5); Q.plot(x, m, color=MAGENTA, lw=0.9, ls='-.', label='half own samples, fresh teacher strings')
+    x, m, _ = med_curve(load('B_mix_sym')[1], 'cws_sym', fr=0.5); Q.plot(x, m, color=MAGENTA, ls='-.', label='half own samples, fresh teacher strings')
     Q.set_xscale('log'); Q.set_yscale('log'); plain(Q, [0.01, 0.03, 0.1, 0.3, 1, 3, 10]); Q.set_xlabel('presentations (stored strings re-read, and own samples)'); Q.set_ylabel('population loss, nats'); Q.set_title('(b) Learning curves with 65,536 stored strings'); Q.legend(loc='lower left')
     L = lambda k: np.array([np.median([o[k] for o in laws if o['N'] == N]) for N in SETS])
     R.plot(xs, L('exact_cws'), color=MAGENTA, marker='o', label='from the mode to the practiced learner'); R.plot(xs, L('world_cws'), color=MAGENTA, ls='--', marker='o', mfc='none', label='from the world to the practiced learner')
@@ -119,13 +120,13 @@ def energy(V):
 def fig_local():
     """Two levels, a group at every offset of three adjacent tokens (the world's triples are a third of these windows), top group dense."""
     P2, M5, RW = netload('P2'), netload('M5'), netload('R2'); R2 = refs(2); rng = np.random.default_rng(0); fig, ax = plt.subplots(2, 2, figsize=(13, 9.6), constrained_layout=True); P, Q, R, S = ax.ravel()
-    arms = ((P2, 'cws_sym', 0.5, MAGENTA, '-', 'half own samples, read back'), (P2, 'ws', 0.5, BLUE, '-', 'classic wake-sleep'), (P2, 'wake', 0.0, BLUE, '--', "teacher strings only, reader on the writer's weights"), (M5, 'wake', 0.0, BLUE, ':', 'the same, top group wired to its three children'),
+    arms = ((P2, 'cws_sym', 0.5, MAGENTA, '-', 'half own samples, read back'), (P2, 'ws', 0.5, BLUE, '-', 'classic wake-sleep'), (P2, 'wake', 0.0, BLUE, '--', "teacher strings only, reader on the writer's weights"), (M5, 'wake', 0.0, BLUE, ':', "teacher strings only, reader on the writer's weights, top group wired to its children"),
             (RW, 'rws16', 0.5, GREEN, '-', ARM['rws16'][2]), (RW, 'rws4', 0.5, GREEN, '--', ARM['rws4'][2]))
     for rows, arm, f, c, ls, lab in arms:
         x, y = curves(rows, arm, 'loss_h', sel=lambda r, f=f: r['f'] == f); band(P, x, y, c, lab, ls); x, y = curves(rows, arm, 'rule2', sel=lambda r, f=f: r['f'] == f); band(Q, x, y, c, ls=ls)
-    for v, t in ((R2['noroot'] + BIAS2, 'no rule at the top level'), (R2['stall'] + BIAS2, 'stall law'), (BIAS2, 'the world')): P.axhline(v, color='0.6', lw=0.8); P.annotate(t, (x[0], v), xytext=(2, 2), textcoords='offset points', color='0.35')
+    for v, t in ((R2['noroot'] + BIAS2, 'no rule at the top level'), (R2['stall'] + BIAS2, 'stall law'), (BIAS2, 'the world')): P.axhline(v, color='0.6'); P.annotate(t, (x[0], v), xytext=(2, 2), textcoords='offset points', color='0.35')
     P.set_xscale('log'); P.set_yscale('log'); plain(P, [0.003, 0.01, 0.03, 0.1, 0.3, 1, 3]); P.set_xlabel('total samples (teacher and own)'); P.set_ylabel('population loss, nats'); P.set_title('(a) Two levels, local receptive fields: loss')
-    for v, t in ((1, 'the world'), (R2['rules'][1], 'stall law')): Q.axhline(v, color='0.6', lw=0.8); Q.annotate(t, (x[0], v), xytext=(2, 2), textcoords='offset points', color='0.35')
+    for v, t in ((1, 'the world'), (R2['rules'][1], 'stall law')): Q.axhline(v, color='0.6'); Q.annotate(t, (x[0], v), xytext=(2, 2), textcoords='offset points', color='0.35')
     Q.set_xscale('log'); Q.set_ylim(-0.2, 1.2); Q.set_xlabel('total samples (teacher and own)'); Q.set_ylabel("strength of the top rule written / the world's"); Q.set_title('(b) The rule of the top level')
     grid = []
     for f in SHARES: x, y = curves(P2, 'cws_sym', 'loss_h', sel=lambda r, f=f: r['f'] == f); grid.append(np.median(y, 0))
@@ -137,7 +138,7 @@ def fig_local():
     a, b = np.log10(min(g[1].min() for g in groups)), np.log10(max(g[1].max() for g in groups)); lo, hi = a - 0.15 * (b - a) / 0.7, b + 0.15 * (b - a) / 0.7     # room for three kernel widths beyond the extreme seeds
     ticks = [t for t in (0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10) if lo <= np.log10(t) <= hi]
     for i, (lab, v, c) in enumerate(groups): sina(S, i, np.log10(v), c, 0.05 * (hi - lo), rng)
-    S.set_yticks(np.log10(ticks)); S.set_yticklabels([str(t) for t in ticks]); S.set_ylim(lo, hi); S.set_xticks(range(len(groups))); S.set_xticklabels([g[0] for g in groups]); S.set_ylabel('population loss at the end, nats'); S.set_title('(d) Every seed at the end, by what is read back')
+    S.set_yticks(np.log10(ticks)); S.set_yticklabels([str(t) for t in ticks]); S.set_ylim(lo, hi); S.set_xticks(range(len(groups))); S.set_xticklabels([g[0] for g in groups]); S.set_ylabel('population loss at the end, nats'); S.set_title('(d) Every seed at the end')
     h, l = P.get_legend_handles_labels(); fig.legend(h, l, loc='outside lower center', ncols=2); checked(fig, 'readback_local')
 
 
@@ -148,18 +149,18 @@ def fig_depth3():
     for panel, arm, title in ((P, 'cws_sym', '(a) Half own samples, read back: every level is completed'), (Q, 'ws', '(b) Classic wake-sleep: the stall compounds with depth')):
         for l in (1, 2, 3):
             x, y = curves(Lc, arm, f'rule{l}'); band(panel, x, y, LEVEL[l - 1]); x, y = curves(Dn, arm, f'rule{l}'); panel.plot(x, np.median(y, 0), color=LEVEL[l - 1], ls='--')
-            if l > 1: panel.axhline(R3['rules'][l - 1], color=LEVEL[l - 1], ls=':', lw=0.9)
+            if l > 1: panel.axhline(R3['rules'][l - 1], color=LEVEL[l - 1], ls=':')
         panel.axhline(1, color='0.7'); panel.set_xscale('log'); panel.set_xlim(1e5, x[-1] * 1.1); panel.set_ylim(-0.25, 1.65); panel.set_xlabel('total samples (teacher and own)'); panel.set_ylabel("strength of the rule written / the world's"); panel.set_title(title)
-    P.legend(handles=[Line2D([], [], color=LEVEL[l - 1], label=f'level {l}') for l in (1, 2, 3)] + [Line2D([], [], color='k', label='top group wired to its three children'), Line2D([], [], color='k', ls='--', label='top group dense on all groups below'), Line2D([], [], color='k', ls=':', lw=0.9, label='stall law')], loc='upper left', ncols=2)
+    P.legend(handles=[Line2D([], [], color=LEVEL[l - 1], label=f'level {l}') for l in (1, 2, 3)] + [Line2D([], [], color='k', label='top group wired to its three children'), Line2D([], [], color='k', ls='--', label='top group dense on all groups below'), Line2D([], [], color='k', ls=':', label='stall law')], loc='upper left', ncols=2)
     for arm in ('cws_sym', 'ws', 'wake'):
         c, ls, lab = ARM[arm]; x, y = curves(Lc, arm, 'loss'); band(R, x, y, c, lab, ls)
     x, y = curves(RW, 'rws4', 'loss'); band(R, x, y, GREEN, ARM['rws4'][2], '--')
-    for v, t in ((R3['noroot'], "no rule at the top level"), (R3['stall'], 'stall law')): R.axhline(v, color='0.6', lw=0.8); R.annotate(t, (x[-1], v), xytext=(-2, 2), textcoords='offset points', color='0.35', ha='right')
+    for v, t in ((R3['noroot'], "no rule at the top level"), (R3['stall'], 'stall law')): R.axhline(v, color='0.6'); R.annotate(t, (1e5, v), xytext=(2, 2), textcoords='offset points', color='0.35')
     R.set_xscale('log'); R.set_yscale('log'); plain(R, [0.03, 0.1, 0.3, 1, 3, 10]); R.set_xlim(1e5, x[-1] * 1.1); R.set_xlabel('total samples (teacher and own)'); R.set_ylabel('population loss (sampled readings), nats'); R.set_title('(c) Loss, top group wired to its three children'); R.legend(loc='lower left')
     E = [np.median([energy(kept('P3l', 'cws_sym', 0.5, s)[f'V{l}']).sum(1) / energy(kept('P3l', 'cws_sym', 0.5, s)[f'V{l}']).sum() for s in seeds], 0) for l in (0, 1)]
     top = np.median([(lambda e: e[0] / e.sum())(energy(kept('P3d', 'cws_sym', 0.5, s)['V2'])) for s in seeds], 0)
     for axd, e, step, title in ((S1, E[0], 3, '(d) Weight at the end, by the offset of a group: first hidden layer'), (S2, E[1], 9, 'second hidden layer')):
-        off = np.arange(len(e)); on = off % step == 0; axd.bar(off[on], e[on], color=MAGENTA, label="a group of the world's tree"); axd.bar(off[~on], e[~on], color=GRAY, label='straddles two groups'); axd.set_ylim(0, 1.55 * e.max()); axd.set_ylabel("share of the layer's weight"); axd.set_title(title)
+        off = np.arange(len(e)); on = off % step == 0; axd.bar(off[on], e[on], color=MAGENTA, label="a group of the world's tree"); axd.bar(off[~on], e[~on], color=GRAY, label='straddles two groups'); axd.set_ylim(0, 1.55 * e.max()); axd.xaxis.set_major_locator(MaxNLocator(integer=True)); axd.set_ylabel("share of the layer's weight"); axd.set_title(title)
     S2.plot(np.arange(len(top)), top, ls='', marker='D', color='k', mfc='none', label="share of the dense top group's weight"); S2.set_xlabel('offset of the group, tokens'); S1.legend(loc='upper center', ncols=2); S2.legend(loc='upper center')
     checked(fig, 'readback_depth3')
 

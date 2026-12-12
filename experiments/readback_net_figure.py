@@ -144,7 +144,7 @@ def fig_local():
 
 def fig_depth3():
     """Three levels, a group at every offset in both hidden layers: rule strengths level by level, loss, and which groups carry weight at the end."""
-    Lc, Dn, RW = netload('P3l'), netload('P3d'), netload('R3l'); R3 = refs(3); seeds = sorted({r['seed'] for r in Lc})
+    Lc, Dn, RW, R16 = netload('P3l'), netload('P3d'), netload('R3l'), netload('R3l16'); R3 = refs(3); seeds = sorted({r['seed'] for r in Lc})
     fig, ax = plt.subplot_mosaic([['a', 'b'], ['c', 'd1'], ['c', 'd2']], figsize=(13, 9.8), constrained_layout=True); P, Q, R, S1, S2 = ax['a'], ax['b'], ax['c'], ax['d1'], ax['d2']
     for panel, arm, title in ((P, 'cws_sym', '(a) Half own samples, read back: every level is completed'), (Q, 'ws', '(b) Classic wake-sleep: the stall compounds with depth')):
         for l in (1, 2, 3):
@@ -154,9 +154,9 @@ def fig_depth3():
     P.legend(handles=[Line2D([], [], color=LEVEL[l - 1], label=f'level {l}') for l in (1, 2, 3)] + [Line2D([], [], color='k', label='top group wired to its three children'), Line2D([], [], color='k', ls='--', label='top group dense on all groups below'), Line2D([], [], color='k', ls=':', label='stall law')], loc='upper left', ncols=2)
     for arm in ('cws_sym', 'ws', 'wake'):
         c, ls, lab = ARM[arm]; x, y = curves(Lc, arm, 'loss'); band(R, x, y, c, lab, ls)
-    x, y = curves(RW, 'rws4', 'loss'); band(R, x, y, GREEN, ARM['rws4'][2], '--')
+    x, y = curves(R16, 'rws16', 'loss'); band(R, x, y, GREEN, ARM['rws16'][2], '-'); x, y = curves(RW, 'rws4', 'loss'); band(R, x, y, GREEN, ARM['rws4'][2], '--')
     for v, t in ((R3['noroot'], "no rule at the top level"), (R3['stall'], 'stall law')): R.axhline(v, color='0.6'); R.annotate(t, (1e5, v), xytext=(2, 2), textcoords='offset points', color='0.35')
-    R.set_xscale('log'); R.set_yscale('log'); plain(R, [0.03, 0.1, 0.3, 1, 3, 10]); R.set_xlim(1e5, x[-1] * 1.1); R.set_xlabel('total samples (teacher and own)'); R.set_ylabel('population loss (sampled readings), nats'); R.set_title('(c) Loss, top group wired to its three children'); R.legend(loc='lower left')
+    R.set_xscale('log'); R.set_yscale('log'); plain(R, [0.01, 0.03, 0.1, 0.3, 1, 3, 10]); R.set_xlim(1e5, x[-1] * 1.1); R.set_xlabel('total samples (teacher and own)'); R.set_ylabel('population loss (sampled readings), nats'); R.set_title('(c) Loss, top group wired to its three children'); R.set_ylim(bottom=0.006); R.legend(loc='lower left')
     E = [np.median([energy(kept('P3l', 'cws_sym', 0.5, s)[f'V{l}']).sum(1) / energy(kept('P3l', 'cws_sym', 0.5, s)[f'V{l}']).sum() for s in seeds], 0) for l in (0, 1)]
     top = np.median([(lambda e: e[0] / e.sum())(energy(kept('P3d', 'cws_sym', 0.5, s)['V2'])) for s in seeds], 0)
     for axd, e, step, title in ((S1, E[0], 3, '(d) Weight at the end, by the offset of a group: first hidden layer'), (S2, E[1], 9, 'second hidden layer')):
@@ -166,7 +166,7 @@ def fig_depth3():
 
 
 def verdicts_net():
-    """Predictions J (diagnosis round, runs M0 to M6) and K (follow-up runs P2, P3l, P3d) of the fifteenth and sixteenth additions."""
+    """Predictions J (diagnosis round, runs M0 to M6), K (follow-up runs P2, P3l, P3d) and Q (weighted readings, runs R2, R3l, R3l16) of the fifteenth to eighteenth additions."""
     M = {t: netload(t) for t in ('M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6')}; P2, Lc, Dn = netload('P2'), netload('P3l'), netload('P3d'); med = lambda v: float(np.median(v)); num = {}
     e = lambda rows, arm, key, fr=None: end(rows, arm, key, fr); cw = lambda t, key: e(M[t], 'cws_sym', key, 0.5)
     num['M'] = {t: {arm: dict(loss_h=med(e(M[t], arm, 'loss_h')), loss_is=med(e(M[t], arm, 'loss')), rule2=med(e(M[t], arm, 'rule2')), junk1=med(e(M[t], arm, 'junk1')), junk2=med(e(M[t], arm, 'junk2'))) for arm in ('cws_sym', 'ws', 'wake')} for t in M}
@@ -209,6 +209,10 @@ def verdicts_net():
     r4 = r(R3, 'rws4'); say('Q6', 0.7 <= med(r4[1]) <= 0.9 and 0.4 <= med(r4[2]) <= 0.75 and 0.1 <= med(e(R3, 'rws4', 'loss')) <= 0.35, f"R3l rws4: rules {med(r4[0]):.2f}, {med(r4[1]):.2f}, {med(r4[2]):.2f}; importance-sampled loss {f3(med(e(R3, 'rws4', 'loss')))} (an eighth of the readings {f3(med(e(R3, 'rws4', 'loss_lo')))}), block loss {f3(med(e(R3, 'rws4', 'loss_b')))}")
     num['R2'] = {a: dict(loss=mq[a], loss_q=[float(v) for v in np.quantile(q[a][0], (0.25, 0.75))], rule2=med(q[a][1]), above_09=int((q[a][1] > 0.9).sum()), below_cws=int((q[a][0] < c[0.5][0]).sum()), t50=tq[a], ess=med(e(RW, a, 'ess')), junk1=med(e(RW, a, 'junk1')), junk2=med(e(RW, a, 'junk2'))) for a in q}; num['R2']['ws_t50'] = tws
     num['R3l'] = dict(rws4=dict(rules=[med(v) for v in r4], loss=med(e(R3, 'rws4', 'loss')), loss_lo=med(e(R3, 'rws4', 'loss_lo')), loss_b=med(e(R3, 'rws4', 'loss_b'))))
+    R16 = netload('R3l16'); r16 = r(R16, 'rws16'); both = int(((r16[1] > 0.9) & (r16[2] > 0.8)).sum()); t16 = [first(*med_curve(R16, 'rws16', f'rule{l}')[:2], lambda m: m > 0.5) for l in (1, 2, 3)]; l16 = {k: med(e(R16, 'rws16', k)) for k in ('loss', 'loss_lo', 'loss_b', 'ess')}
+    say('Q7', both >= 6 and l16['loss_b'] <= 0.025 and l16['loss'] <= 0.08, f"R3l16 rws16: rules {med(r16[0]):.2f}, {med(r16[1]):.2f}, {med(r16[2]):.2f}; level-2 rule above 0.9 in {(r16[1] > 0.9).sum()}, level-3 rule above 0.8 in {(r16[2] > 0.8).sum()}, both in {both} of {r16.shape[1]}; block loss {f3(l16['loss_b'])}, importance-sampled loss {f3(l16['loss'])} (an eighth of the readings {f3(l16['loss_lo'])}); "
+        f"the median rule passes 0.5 at {', '.join(f'{v / 1e6:.2f}M' for v in t16)} samples (cws_sym in P3l: {', '.join(f'{v / 1e6:.2f}M' for v in tl)}); share of the readings that count {l16['ess']:.2f}")
+    num['R3l']['rws16'] = dict(rules=[med(v) for v in r16], **l16, top_by_seed=[float(v) for v in r16[2]], rule2_by_seed=[float(v) for v in r16[1]], above=[int((r16[1] > 0.9).sum()), int((r16[2] > 0.8).sum())], both=both, t50=t16, total=float(max(TOTAL(q) for q in R16)))
     num['refs'] = {D: refs(D) for D in (2, 3)}; return num
 
 

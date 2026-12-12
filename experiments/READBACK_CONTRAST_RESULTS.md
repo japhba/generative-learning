@@ -244,7 +244,7 @@ where the reader's weights carry no noise: it agrees with the counted loss to 0.
 I give the importance-sampled loss (1,024 strings x 512 readings), the counted loss of the blocks of 9 tokens, and the
 rule strengths, which are counted from own samples as well.
 
-## Outcome of every registered prediction (additions 11 to 18)
+## Outcome of every registered prediction (additions 11 to 19)
 
 Stored teacher sets (run S: tree learner with the wiring given, depth 3, blank start, N stored strings read again and
 again, 16.4M presentations, Gaussian prior of width 3 on the writer's logits; `exact` is likelihood ascent with the
@@ -394,11 +394,19 @@ IS 0.186 (an eighth of the readings: 0.209), block loss 0.038; one seed ends at 
 | Q5 | no creep: `junk1` of `rws16` below 0.3, counted loss at the end within 0.01 of its lowest value | held: rws16: junk1 0.03, junk2 0.03; counted loss at the end 0.009, lowest 0.008; share of the readings that count at the end 0.77 (rws4 0.86) |
 | Q6 | (unsure) R3l `rws4`: level-2 rule 0.7 to 0.9, level-3 rule 0.4 to 0.75, importance-sampled loss 0.1 to 0.35 | held: R3l rws4: rules 1.01, 0.81, 0.61; importance-sampled loss 0.186 (an eighth of the readings 0.209), block loss 0.038 |
 
-Q7 (`rws16` at depth 3, top wired, run R3l16; eighteenth addition): the run was under way when this section was
-written; its outcome is added below when it is in.
+| Q7 | (eighteenth addition) R3l16 `rws16` at depth 3, top wired: level-2 rule above 0.9 and level-3 rule above 0.8 in at least 6 of 8 seeds, block loss at most 0.025, importance-sampled loss at most 0.08 | held: rules 1.01, 0.93, 0.88; level-2 rule above 0.9 in 8, level-3 rule above 0.8 in 8, both in 8 of 8; block loss 0.016, importance-sampled loss 0.039 (an eighth of the readings 0.077); the median rule passes 0.5 at 0.62M, 5.40M, 11.11M samples (`cws_sym` in P3l: 0.41M, 4.25M, 13.73M); share of the readings that count 0.40 |
 
-Tally of additions 11 to 17: 48 predictions, 22 failed (E3, G1, G2, G3, H2, H3, H4, H6, H7, H8, J1, J2, J4, J5, J6,
-Q4, S2, S6, S7, W1, W2, X2); kill lines: S not triggered, E/G met (dense layers given up), L met as marked by the
+R3l16 (8 seeds, 32.8M samples, done 12 Dec 06:26 UK), against `cws_sym` in P3l, by seed: importance-sampled loss 0.027
+to 0.048 against 0.056 to 0.121, block loss 0.015 to 0.016 against 0.017 to 0.021 (lower in 8 of 8 for both), level-2
+rule 0.930 to 0.936 against 0.972 to 0.996, level-3 rule 0.863 to 0.891 against 0.968 to 1.000 (lower in 8 of 8),
+`junk1` 0.03 against 0.17. Rules flat from 16M samples on. The block loss is counted from 2^20 own samples with half a
+count per string, so 3^9 / 2^21 = 0.009 of it is the bias of the count. A tree with the world's tables and rules at
+0.935 and 0.875 of the world's strengths has a loss of 0.027 nats (0.013 from level 2, 0.009 from level 3; rules at
+0.81, 0.61: 0.174, the importance-sampled loss of `rws4` is 0.186). Estimate of the whole loss, three times the block
+loss net of the bias plus the cost of the measured top rule: 0.029 for `rws16`, 0.027 for `cws_sym`.
+
+Tally of additions 11 to 19: 54 predictions (with Q7 and V1 to V5, the latter in "Is the reader ahead of the writer?"
+below), 24 failed (E3, G1, G2, G3, H2, H3, H4, H6, H7, H8, J1, J2, J4, J5, J6, Q4, S2, S6, S7, V1, V2, W1, W2, X2); kill lines: S not triggered, E/G met (dense layers given up), L met as marked by the
 invalid estimate (one more round, announced in the fifteenth addition), M and P not met.
 
 ## What the runs show (12 Dec)
@@ -480,10 +488,13 @@ invalid estimate (one more round, announced in the fifteenth addition), M and P 
   are not enough (0.028, rule 0.83). No creep, no weights outside the tree.
 - The top rule turns on later than in Practice: 5.98M against 4.83M samples (grid points), 17.31M for `ws`.
 - Three levels, four readings: between the stall law and Practice (rules 0.81 and 0.61 at levels 2 and 3, flat from 20M
-  samples). Sixteen readings: run R3l16, under way.
+  samples). Sixteen readings: all three rules in 8 of 8 learners, at 0.93 and 0.88 (Practice 0.99, 0.98), level 3 on at
+  about the same sample count (11.1M against 13.7M). The two end about level: an estimated 0.029 against 0.027 nats.
+  Sixteen readings leave the rules weaker, by the same amount in every seed (the estimate with 16 readings is biased
+  toward the stall law); Practice leaves weight on blank groups.
 - So in the network as in the tree learner, the gain of Practice over a teacher-only learner is a gain over the
   one-pass reader. What differs is the cost: one reading per string and of one own sample, against 16 weighted readings
-  per teacher string at two levels and more at three.
+  per teacher string at two and three levels (in the tree learner 16 were not enough at four).
 
 **How a twin's samples read** (tree learner, late checkpoint of depth 3, 16 pairs of a learner and a twin, i.e. another
 seed after the same Watching; `experiments/readback_contrast_twin_reading.py`; not registered, asked by the user on
@@ -519,6 +530,118 @@ principle is indirect inference, published for amortized variational inference i
 Lamadon, arXiv:2607.15168). The comparison, the lists of what is new and what is not, and the references are in
 `tex/readback_contrast.tex`, Section "Prior work"; the papers are in `tex/notes/pdf/`.
 
+## Is the reader ahead of the writer? (12 Dec: analysis of the runs above, and run V with a frozen writer)
+
+Question of 12 Dec, 05:29 UK: is recognition ahead of generation, and do the two improve in lockstep toward the deeper
+layers? For the half times, ceilings and the price of depth no new run and no prediction: the numbers are read off `B4_mix_sym`, `B4_mix`, `B_mix_sym`, `B_mix`
+(tree learner, blank start) and `P3l`, `P3d`, `P2`, `M5` (network). Scripts: `readback_lead_figure.py` (figures
+`tex/figures/readback_lead{,_net}`, numbers `results/readback_contrast/lead_numbers.json`),
+`readback_reading_ceiling.py`, `readback_depth_cost.py`. Half time of a curve: the last sample count at which it is
+below half of its own end value (mean of the last three evaluations), per seed, interpolated in the log of the sample
+count; medians over seeds below.
+
+**Answer: in lockstep, yes; ahead, no.**
+
+Tree learner, four levels, `cws_sym` at half own samples, 16 seeds:
+
+| level | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| half time of `tread_l` (the rule in teacher strings as read), M samples | | 0.134 | 1.19 | 3.29 |
+| half time of `read_l` (class read from teacher strings) | 0.099 | 0.995 | 2.93 | 12.1 |
+| half time of the written rule | 0.126 | 1.14 | 3.32 | 13.5 |
+| written rule / reading (half times) | 1.27 | 1.14 | 1.10 | 1.12 |
+| written rule / `tread_l` (half times) | | 8.6 | 2.8 | 4.2 |
+| end: rule / the world's | 1.00 | 0.99 | 0.97 | 0.94 |
+| end: `read_l` | 0.849 | 0.649 | 0.379 | 0.130 |
+| end: `tread_l`, `oread_l` | | 0.525, 0.527 | 0.234, 0.235 | 0.049, 0.045 |
+
+- Classic wake-sleep (`ws`, same world): half times of the rule 0.28, 2.35, 7.9 M (level 4 never); rule / reading
+  1.17, 1.06, 1.01; rule / `tread_l` 7.7, 3.1; end `tread_l` 0.527, 0.208, 0.016 and `oread_l` 0.362, 0.028, 0.001
+  (the difference stays open: 31, 87, 94 % of `tread_l`); end `read_l` 0.850, 0.623, 0.258, 0.002.
+- Other readers, written rule / reading (half times): reader set to the inverse of the writer's tables (`cws`, four
+  levels) 1.26, 1.14, 1.10, 1.12; reader that learns from dreams only (`cws_sleep`, three levels) 1.15, 1.09, 1.07;
+  reader and writer started apart (`cws_symi`, three levels) 1.29, 1.15, 1.10.
+- Network, three levels, top group wired (`P3l`, 8 seeds): half times of the rule 0.386, 3.46, 10.4 M for `cws_sym`
+  (rule / `info_l` 1.29, 1.14, 1.17; rule / `cinfo_l` 1.15, 1.06, 1.09) and 1.16, 9.95, 26.3 M for `ws` (1.12, 1.09,
+  1.05). End `info_l`: `cws_sym` 0.766, 0.537, 0.287; `ws` 0.765, 0.501, 0.165.
+
+What this says:
+- In every learner the levels come in bottom-up, and reading and writing of a level rise in the same window.
+- The level-l rule shows in the reader's codes of teacher strings as soon as level l-1 is read (half time of `tread_l`
+  = 1.1 to 1.3 times that of `read_{l-1}`), a factor 3 to 9 in samples before the writer writes it. This is the
+  staircase: the reading of level l-1 precedes the writing of level l. `tread_l` and `oread_l` share their read-out
+  noise (correlation over the grid 0.66 to 0.93), so the figure shows their difference.
+- Within a level the reading passes half 10 to 27 % before the written rule, also for a reader that is the exact
+  inverse of the writer: the rule needs three children right, the class is read by a vote. No knowledge is ahead.
+- Reader and writer of a level take the same step at the same rate (`cws_sym`): tied by construction. The step is a
+  reader-side statistic; by the rate law a writer with a smaller rate would be led by its reader (not run; the limit of
+  a frozen writer is run V below).
+
+**What a teacher string allows** (`readback_reading_ceiling.py`, the world's own tables, 40,000 strings):
+
+| | level 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| class fidelity, exact posterior, whole string (four levels) | 0.964 | 0.935 | 0.891 | 0.795 |
+| class fidelity, exact posterior, tokens below the group | 0.855 | 0.844 | 0.820 | 0.795 |
+| class fidelity, one drawn state handed up, the world's rules (theory) | 0.850 | 0.651 | 0.381 | 0.131 |
+| class fidelity, the reader of classic wake-sleep (theory) | 0.850 | 0.622 | 0.259 | 0.011 |
+| three levels: information of the most probable state / ln 9, whole string | 0.913 | 0.844 | 0.728 | |
+| three levels: the same, tokens below the group | 0.787 | 0.759 | 0.728 | |
+
+- At the end of Practice the reader has the values of "one drawn state handed up, the world's rules" to the second
+  digit: the tables are right, the hand-up loses the rest. The writer's rules are at 94 to 100 % of the world's. At
+  depth the writer is the better half.
+- Practice needs the reader to read teacher strings and own samples alike, not to read well: the reader's error is in
+  both phases.
+
+**Price of depth** (`readback_depth_cost.py`). Time from the half time of `tread_l` to that of the written rule, times
+the end value of `tread_l`: 0.531, 0.494, 0.503 M at levels 2, 3, 4 (`cws_sym`, four levels; quartiles 0.52 to 0.54,
+0.47 to 0.55, 0.45 to 0.58); 0.52, 0.51 M at three levels; classic wake-sleep 1.08, 1.10 M. Network `cws_sym`:
+(t3 - t2) / (t2 - t1) of the rules' half times is 2.22 [2.11, 2.39]; the strengths in the tree differ by 2.24.
+`tread_l` at the end is (0.95 x `read_{l-1}`)^3: 0.525, 0.234, 0.047 against the measured 0.525, 0.234, 0.049. A fifth
+level: 0.0019, about 270 M samples.
+
+**A dense top group loses its reading.** `P3d`, `cws_sym`: `info3` 0.271 (20.3 M), 0.152 (44 M), 0.099 (65.5 M; every
+seed between 0.08 and 0.11); `cinfo3` 0.115, 0.044, 0.020; `rule3` 0.975, 0.980, 0.972; `junk3` 0.40, 1.03, 1.33.
+`P3l` (wired): `info3` 0.288 to 0.284, `junk3` 0. `P2` (two levels, dense top), `cws_sym`: `info2` 0.549 (9.15 M) to
+0.504 (32.8 M), `junk2` 0.33 to 0.95; `ws` ends at 0.512 with `junk2` 0.026. The decay goes with the random walk of the
+top group's weights onto blank groups; not tested by clamping those weights.
+
+**The reader on a frozen writer's samples** (run V, nineteenth addition; `cws_sym_wfrozen`, tree learner, three levels,
+from the stall checkpoint S, 32 seeds, 6.1 M samples; `readback_frozen_writer.py`, figure
+`tex/figures/readback_frozen_writer`, numbers `results/readback_contrast/frozen_writer.json`). Medians over seeds:
+
+| | checkpoint | frozen writer, best | frozen writer, end | writer and reader move, end |
+|---|---|---|---|---|
+| `read2` | 0.624 | 0.651 (0.26 M) | 0.481 | 0.649 |
+| `read3` | 0.257 | 0.383 (0.44 M) | 0.209 | 0.381 |
+| `ll2`, nats | -0.497 | | -3.406 | -0.515 |
+| `ll3`, nats | -0.959 | | -4.281 | -1.112 |
+| `tread2 - oread2` | 0.172 | | 0.064 | 0.000 |
+| `tread3 - oread3` | 0.185 | | 0.082 | 0.002 |
+| the same as a share of `tread_l` (levels 2, 3) | 0.33, 0.87 | | 0.34, 0.90 | |
+
+| | prediction | outcome |
+|---|---|---|
+| V1 | the reader improves on its own: `read2` at least 0.639 and `read3` at least 0.37 at the end, `read3` at least 0.33 at 0.15 M samples | **failed**: 0.481 and 0.209 at the end (0.362 at 0.15 M, the moving writer 0.351). The reading rises as fast as with the moving writer, peaks, and is lost: below its start from 1.6 M samples (level 2) and 3.6 M (level 3); at the end below the checkpoint in 32 of 32 seeds at level 2 and 23 of 32 at level 3 |
+| V2 | the difference stays open: `tread2 - oread2` at least 0.085, `tread3 - oread3` at least 0.09 at the end | **failed** as marked: 0.064, 0.082, because the rule as read fades for both sources (`tread2` 0.528 to 0.194, `tread3` 0.211 to 0.095). As a share of `tread_l` it is unchanged |
+| V3 | the log score runs away: `ll2` at most -0.60, `ll3` at most -1.40 at the end | held: -3.406, -4.281 |
+| V4 | from 0.3 M samples on `ll3` with the frozen writer is below `ll3` with the moving writer at every evaluation | held: 12 of 12 |
+| V5 | the writer is unchanged | held: `valid2` 0.683 to 0.686, `valid3` 0.467 to 0.468, loss 0.581 |
+
+- The reader's first gain is the teacher strings' doing and does not wait for the writer: at 0.44 M samples `read3` is
+  0.383 with the frozen writer and 0.374 with the moving one.
+- Nothing ends the step: the writer's samples never come to show what the teacher's show. With the moving writer the
+  reader ends at the world's tables (`ll2`, `ll3` -0.515, -1.112; the world's tables give -0.498, -1.069); with the
+  frozen writer its log score passes these values and runs away, and the reading ends below the checkpoint. I had
+  predicted saturation at the reading of the most probable state (0.653, 0.384); that was wrong. The tables were not
+  opened, so how the reading is lost is not known.
+- This half of the Must-show holds by the form of the rule: the reader's step is zero only where the writer's samples
+  read like teacher strings.
+- With the result of 11 Dec (a frozen reader opens no level that Watching left without a trace) both halves of
+  "reader and writer improve each other" hold: the writer needs the reader's trace to open a level, the reader needs
+  the writer to stop.
+
 ## Not run (12 Dec)
 - The exact likelihood gradient in the network with local receptive fields. Depth 4 in the network. More than 8 seeds
   at three levels. At three levels: the scan over the own share, the independent start, the twin control, and weighted
@@ -529,3 +652,7 @@ Lamadon, arXiv:2607.15168). The comparison, the lists of what is new and what is
 - Stored sets in the network; a stopping rule for stored sets.
 - A second world. A twin's samples used as further teacher strings, with a plus sign. For the reader on weights of its
   own in the tree learner: the frozen twin, stale-writer and sample-age controls (those used the frozen reader).
+- A writer with a smaller rate than its reader. The reader's tables on a frozen writer, to see how its reading is lost.
+  Clamping the dense top group's weights to blank groups, to test what makes its reading decay. Own samples read back
+  with a reader that hands up more than one state. More than sixteen weighted readings at three levels, and weighted
+  readings at four levels in the network.

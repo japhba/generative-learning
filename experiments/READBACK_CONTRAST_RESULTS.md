@@ -661,3 +661,25 @@ from the stall checkpoint S, 32 seeds, 6.1 M samples; `readback_frozen_writer.py
   Clamping the dense top group's weights to blank groups, to test what makes its reading decay. Own samples read back
   with a reader that hands up more than one state. More than sixteen weighted readings at three levels, and weighted
   readings at four levels in the network.
+
+## Own-form credit: how much of a rule a twin's sample carries, relative to an own sample (12 Dec, analysis of `twin_reading.json`)
+
+Asked by the user's new README section on validation (on-policy samples are better examples once verified, because the
+learner can make sense of them). No run and no registered prediction: the numbers are per-pair ratios from the
+twin-reading data above (stall of depth 3, 16 pairs of a learner and a twin of equal quality).
+
+| | level 1 | level 2 | level 3 |
+|---|---|---|---|
+| fidelity of the class read, twin / own (median [quartiles] over pairs) | 0.970 [0.968, 0.972] | 0.892 [0.886, 0.898] | 0.583 [0.540, 0.631] |
+| strength of the level's rule among the classes read, twin / own | | 0.913 [0.909, 0.917] | 0.74 [0.56, 0.82] |
+| cube law 0.970^(3^(l-1)) | | 0.913 | 0.760 |
+
+- A rule is read as a conjunction of three children, so the level-1 deficit of 3 % cubes per level. Extrapolated (not
+  measured): 0.44 at a fourth level, 0.09 at a fifth.
+- Own above twin in 16 of 16 pairs in every entry. Against teacher strings the same ratio is above 1 only at level 1
+  (own / teacher fidelity 1.03, 0.81, 0.37): teacher strings hold the deep rules that own samples lack.
+- This is credit, not information. With an exact verdict and tokens only, E_own[(p_star / p_W) f] = E_teacher[f] for
+  any f of the string, so verified own samples are teacher strings in the mean. With a pass / fail on the deep rules the
+  identities of 8-9 Dec apply (`own_twin_identity_check.py`, `signed_verdict_check.py`): own passes raise the pass rate,
+  foreign passes bring coverage. Verified positives were not run in this learner.
+- Note: Section "On-policy samples and practice in context" of `tex/readback_contrast.tex`.

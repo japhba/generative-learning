@@ -691,4 +691,386 @@ Run B4: blank start, depth 4, 16 seeds, 32,768,000 samples, arms `ws`, `cws` (f 
     restoring force), the reader needs the writer to keep its reading, which would be "improve each other" in a
     stronger sense than V4.
 
+## Twentieth addition (12 Dec, 13:15 UK; nothing of it run): passed strings as positives (README validation section)
+- Why: the user asked (12:07 UK) whether a toy can match the README's two validation bullets better (own generations
+  as positives in weights; practice samples in context), possibly dropping read-back contrast. Before proposing a new
+  world, this checks on the existing learners what the plainest positives rule does in this one: a wake step on
+  strings that pass a pass/fail verdict, credited where the learner reads them (tokens only, no minus phase).
+- Theory, before the run (fidelities are contrasts, probability = (1 + 2 f) / 3).
+  - A group writes a rule of strength f as a valid triple with probability (1 + 2 f^3) / 3, so the stalled writer
+    (f = 0.925, 0.808, 0.594) writes valid triples at 0.861, 0.685, 0.473 and a string that passes at every one of its
+    13 groups with probability about 0.04 (teacher strings: about 0.17). Checking needs only the ranking: for a triple
+    of exactly read children the reader's most probable state has probability f-dependent 0.99, 0.97, 0.82 if the
+    triple is valid and at most 1/3 (0.31, 0.27) if one child is off.
+  - A string that passes is noise-free, so its children are read almost exactly. A wake step on such strings with a
+    parent drawn from the reader's posterior has the map f' = f (1 + f + f^2) / (1 + 2 f^3) per round (fixed points 0
+    and 1; growth of order f^2 near 0; 0.594 -> 0.815 -> 0.97). So passed strings leave the stall, and they end at the
+    noise-free rules, not at the world's fidelity (0.95): the loss must rise again.
+  - The same statistic comes from any source of passed strings (the identity for positives with an exact verdict, here
+    for a pass/fail verdict: the law of the positives is "valid strings", up to which valid strings). The dialect
+    measured earlier (own read 3 % better at level 1) sits in the noise of the token rows and should be absent from
+    noise-free strings.
+  - Multiplying the writer's logits by one factor does the same sharpening without any sample.
+- Script `verified_positives.py`. Token verdict: a group is valid if the letters of its three children sum to zero
+  (letter of a child above the tokens: first minus second letter of its own children); a string passes if all 13
+  groups are valid. Own check: the reader is "sure" of a string if in one reading every group's most probable state
+  has probability above 1/2; score = sum over groups of the log of that probability.
+- Part A, evaluation only: checkpoint S (the stall), 32 seeds, medians; twin of seed s = seed s xor 1.
+  - A1 (fairly sure): pass rate of own samples 0.03 to 0.05, of teacher strings 0.15 to 0.19.
+  - A2 (fairly sure): writer logits x 4 at levels 2 and 3: `valid2` >= 0.99, `valid3` >= 0.95, pass rate >= 0.22
+    (the token rows cap it at 0.26); x 4 at every level: pass rate >= 0.9.
+  - A3 (fairly sure): own check on own samples: precision (passes | sure) >= 0.9, recall (sure | passes) >= 0.6; on
+    the twin's samples read by the learner both within 0.05 of the own values.
+  - A4 (fairly sure): the best of P own samples by the score passes with probability >= 0.4 at P = 16 and >= 0.85 at
+    P = 64 (a perfect check: 0.48, 0.93); the twin's samples as candidates: within 0.05 of own at P = 16 and 64;
+    teacher strings as candidates: >= 0.9 at P = 16; uniform random tokens: <= 0.01 at P = 128.
+  - A5 (follows from A2 and A4): one sample of the writer with logits x 4 at every level passes more often than the
+    best of 64 at temperature 1.
+  - A6 (unsure about the size): the population loss of the checkpoint with writer logits x beta at levels 2 and 3,
+    lowest over beta in {1.25, 1.5, 2, 3, 4}: below 0.35 (from 0.58; expected 0.2 to 0.3; Practice 0.21, read-back
+    contrast 0.20).
+- Part B, training from checkpoint S: 16 seeds (0 to 15), 3,000 steps. Each step: 256 accepted strings, wake step at
+  levels 2 and 3 with weight 1 at the states the reader draws (step size 3; token rows and root untouched), then
+  Sleep on 256 own samples. No teacher string unless stated. Arms: `acc_own` (own samples that pass the token
+  verdict), `acc_self` (own samples the reader is sure of), `acc_twin` (samples of the frozen twin that pass),
+  `acc_clean` (strings of the noise-free world: no writer of the learner's kind involved), `acc_teacher` (teacher
+  strings that pass), `acc_own_mix` (`acc_own` plus a classic wake step on 256 fresh teacher strings per step).
+  Strength = (valid - 1/3) / (0.905 - 1/3), as before.
+  - B1 (fairly sure): `acc_own`, `acc_twin`, `acc_clean`, `acc_teacher`: strength >= 0.95 at levels 2 and 3 after
+    100,000 accepted strings (from 0.61, 0.24); pass rate of own samples at the end >= 0.2.
+  - B2 (fairly sure; the source does not matter): at 25,000 and at 100,000 accepted strings the medians of these four
+    arms differ by less than 0.05 in strength at each level.
+  - B3 (fairly sure): `acc_self` ends with strength >= 0.9 at both levels; the precision of its check stays >= 0.9.
+  - B4 (shape fairly sure, numbers unsure): the four arms' loss is lowest (between 0.10 and 0.35) before 150,000
+    accepted strings and ends at least 0.2 above its lowest value, with strengths above 1.
+  - B5 (unsure): `acc_own_mix` ends with strength 0.75 to 0.92 (level 2) and 0.45 to 0.75 (level 3), loss 0.25 to
+    0.50, within 0.03 of its lowest value.
+  - B6 (cost): `acc_own` draws about 25 own samples per accepted string at the start and at most 5 at the end;
+    `acc_teacher` about 6 throughout.
+- Part C, the frontier (checkpoint S-early, level 3 unwritten): `acc_own`, `acc_clean`, 16 seeds, 3,000 steps.
+  - C1 (unsure): `valid3` crosses 0.6 within 768,000 accepted strings in at least half of the seeds under both arms
+    (earlier: the signed ratio verdict credited where read left 16 of 32 seeds below 0.40 after 6.1M samples).
+  - C2 (unsure): where level 3 opens, the loss stays above 0.25.
+- What decides what. B1 failing (no rise): passed strings are not read almost exactly, and the claim that pass/fail
+  positives leave the stall falls. B2 failing with `acc_own` ahead of `acc_twin` and `acc_clean`: this world does
+  have an own-form effect on passed strings and stays a candidate for the validation section. A5 and A6 holding: in
+  this world the gain of practice with a pass/fail verdict is a recalibration of confidence that one factor on the
+  logits gives as well. No kill line: read-outs and short runs on existing checkpoints.
+
+- Additions after Part A was read (13:22 UK; Parts B and C still running and not read). A3 failed: the reader is "sure"
+  of 20 % of the own samples and only 18 % of those pass. Reason, read off the earlier row analysis (`S_rows`): a
+  broken triple has three candidate states, and which of them writes it is a neutral direction along which the rows
+  have drifted, so the reader, trained on the writing state, does know which state wrote most broken triples. The
+  score still ranks passing strings first (A4). Two read-outs and one arm are added, none of them run before this
+  line was written:
+  - Second own check (`agree`): read the string with the most probable state at every level; accept it if it is what
+    the writer's most probable choices write from that reading (tokens at level 1, classes of the children above).
+    A3' (fairly sure): precision >= 0.95 and recall >= 0.9 on own samples; within 0.03 of that on the twin's samples.
+  - A7 (fairly sure): one factor per deep level on the writer's logits (levels 2 and 3 separately, grid 1.25 to 2 and
+    1.5 to 4): lowest loss <= 0.25 (one common factor: 0.288 at 1.5).
+  - Arm `acc_self2` (as `acc_self`, with the second check): B3' (fairly sure): strength >= 0.95 at both levels after
+    100,000 accepted strings, precision of the check >= 0.95 throughout. `acc_self` (first check) is now expected to
+    fail B3: its accepted strings are mostly broken above level 1 and are credited to the state that owns the break.
+
+## Twenty-first addition (12 Dec, 14:29 UK; all runs of the twentieth addition read and marked): whose passed strings open an unwritten level
+
+Seen in Part C (not predicted): from S-early, the learner's own passed samples bring `valid3` above 0.6 after fewer
+accepted strings than noise-free world strings in 16 of 16 seeds (median 115,000 against 185,000; the evaluation grid
+is geometric, so the ratio per seed is one of 1.27, 1.61, 2.04). At the stall (Part B) the sources did not differ.
+Reading on paper: at the stall every rule is ranked right and any noise-free string sharpens it; at an unwritten level
+the learner still has to choose which state stands for which rule, and its own passed samples carry its own tentative
+choices (the pass-rate gain of a softmax row from a passed sample is proportional to the probability it already gives
+that choice, 8 Dec). Three arms test this, same settings as Part C (S-early, 16 seeds, 3,000 steps of 256 accepted
+strings, credit where read at levels 2 and 3, then Sleep on 256 own samples):
+
+- F1 (fairly sure). `acc_twin` (a twin frozen at its own S-early checkpoint; its samples that pass the token
+  verdict): the twin's passed strings are valid strings with nearly uniform top-level rules, so they act like
+  noise-free world strings. `valid3` above 0.6 in at least 12 of 16 seeds, median crossing between 150,000 and 235,000
+  accepted strings, later than `acc_own` in at least 13 of 16 seeds. Loss lowest between 0.15 and 0.30, at the end
+  below 0.6 (no collapse).
+- F2 (fairly sure). `acc_teacher` (teacher strings that pass): as F1.
+- F3 (unsure). `acc_own_mix` (own passed samples, plus a classic wake step on 256 teacher strings per step): opens
+  level 3 in at least 12 of 16 seeds, median crossing at most 235,000 accepted strings; strength at level 3 at the end
+  between 0.45 and 0.8; loss at the end between 0.25 and 0.45.
+- F4 (fairly sure). `acc_self2` (the learner's second own check in place of the token verdict): a check made of the
+  learner's own reading and its writer's most probable choices cannot know a rule the writer has not written. Its
+  precision against the token verdict is at most 0.5 at the start, `valid3` is at most 0.5 at the end in at least 12
+  of 16 seeds, and the loss ends above its start.
+
+What would count against the reading: `acc_twin` or `acc_teacher` crossing as early as `acc_own` (then the lead of
+own samples over noise-free strings in Part C is something else), or `acc_self2` opening the level.
+
+## Twenty-second addition (12 Dec, 14:37 UK; the runs of the twenty-first addition finished but not read): a top code smaller than the world's set of rules
+
+Why. With the complete code of the learner so far, own and foreign passed strings are worth the same (Part B): every
+learner reads every valid string, and no learner prefers some valid strings to others. The README's validation
+bullet needs a valid foreign string that the learner reads worse than a valid own one. The plainest way to get one:
+the learner has fewer states at the top than the world has top-level rules, so it cannot hold every rule sharply.
+
+On paper (`dialect/ml_small_code.py` in the scratchpad, exact EM on one noise-free group, 400 starts): a group with K
+states and equal use writes a mixture of K product rows. The best maximum-likelihood fit to the 9 valid triples
+writes a valid triple with probability 0.444 (K = 3: every state spread over three triples, one of each class), 0.75
+(K = 6: three states on one triple each, three states spread over two triples that share one child) and 1 (K = 9).
+A learner that commits its K states to K triples writes a valid triple with probability 1 and gives the other
+9 - K triples probability zero (infinite population loss). So maximum likelihood on teacher strings, and a wake step
+on any fixed foreign source of valid strings, should leave a small top code spread out, and only a source that
+follows the learner's own choices can commit it: from a state spread over two triples with share p for one of them,
+passed own samples move p toward p^2 / (p^2 + (1 - p)^2), unstable at 1/2 (rate 1 per replacement of the row); from
+the K = 3 fit the three triples of a state grow apart with rate 1.5. With the blur of the stall (top rule at strength
+0.59) the spread-out states write valid triples with probability (1 + b^3 / 2) / 3 = 0.37 (two triples) and 0.36
+(three), a state on one triple 0.47.
+
+Build (`dialect_positives.py`): the learner of `judged_wake_sleep.py` with `k_top` = 6 or 3 states in the root group
+(prior and reader of the other root states switched off; levels 1 and 2 keep 9 states; homeostasis averages over the
+root states that exist). Only the top is small, so own samples keep uniform token pairs (a missing top rule shows in
+four tokens at the earliest). Watching: classic wake-sleep from a blank start, 10,240,000 teacher strings, checkpoint
+W. Practice as in Part B (256 accepted strings per step by the token verdict, credit where read at levels 2 and 3,
+Sleep on 256 own samples, 3,000 steps), arms `acc_own`, `acc_own_free` (the same without homeostasis during
+practice), `acc_twin` (a twin frozen at its W), `acc_clean`, `acc_teacher`. `acc_own` leaves checkpoints after 100
+and 300 steps (M100, M300) and at the end (P). Stage 2 from P, 1,000 steps: `acc_own`, `acc_twin` (the twin frozen at
+its own P: another dialect), `acc_clean`. `cross`: at W, M100, M300 and P, the learner's second own check and the
+best of P candidates on own strings, the twin's (same checkpoint) and noise-free world strings. 16 seeds per `k_top`.
+Read-outs of the root's table over child classes: `top_share` (share of a state's valid mass on its most probable
+triple, median over states), `top_committed` (states with share above 0.6), `top_forms` (distinct triples among
+them).
+
+Predictions:
+- S1 (fairly sure). Watching: `valid2` within 0.03 of 0.685 in at least 12 of 16 seeds for both `k_top` (the small top
+  does not change level 2).
+- S2 (unsure of the numbers). Watching: `valid3` between 0.37 and 0.45 for `k_top` 6 and between 0.33 and 0.39 for
+  `k_top` 3 (the full learner: 0.47); `top_committed` between 2 and 4 of 6 (median 3) and at most 1 of 3, each in at
+  least 12 of 16 seeds.
+- P1 (fairly sure). Every source sharpens level 2 as in Part B: strength at level 2 at least 0.95 after 100,000
+  accepted strings.
+- P2 (unsure: homeostasis may hold a state on several triples, since a committed top need not use the children's
+  states equally). `acc_own`: `valid3` at least 0.9 at the end and `top_share` at least 0.9, in at least 12 of 16
+  seeds for both `k_top`. `acc_own_free`: the same, at least as often.
+- P3 (fairly sure). `acc_clean`, `acc_teacher`, `acc_twin`: `valid3` at the end at most 0.80 (`k_top` 6) and at most
+  0.50 (`k_top` 3) in at least 12 of 16 seeds; `top_committed` at most 4 of 6 and at most 1 of 3.
+- P4 (fairly sure). Pass rate of own samples at the end: `acc_own` at least 0.2; the three foreign arms at most 0.21
+  (`k_top` 6) and at most 0.13 (`k_top` 3). Population loss: `acc_own` ends above its start in at least 12 of 16
+  seeds; the foreign arms have their lowest loss below their start.
+- X1 (fairly sure). At P the second own check accepts at least 0.9 of the learner's own passing samples. Of passing
+  strings from the twin and from the noise-free world it accepts at least 0.8 of those whose top rule is among the
+  learner's committed rules and at most 0.2 of the others; so the accepted share of world strings is within 0.1 of
+  `top_forms` / 9.
+- X2 (unsure). Best of 64 candidates by the learner's score: at W own and twin within 0.03; at M100 or M300 own
+  above twin by at least 0.05 in the median and in at least 12 of 16 seeds (the twin's candidates carry top-level
+  errors the learner cannot check where their rule is not its own); at P the difference is at most 0.05 again (the
+  twin then writes valid tops).
+- Q1 (fairly sure). Stage 2: `acc_own` keeps `valid3` at least 0.9. `acc_clean` and, for twins whose committed rules
+  are not the learner's (shared rules fewer than `top_forms`), `acc_twin` bring `valid3` below 0.85 (`k_top` 6) and
+  below 0.6 (`k_top` 3) within 1,000 steps in at least 12 of 16 seeds: foreign positives undo the commitment.
+
+What would count against: own passed samples not committing the top (P2 fails for both arms): then this learner has
+no dialect and the idea needs another carrier. Foreign passed strings committing it as well (P3 fails): then
+commitment is not own-specific. Both would be reported as such.
+
+## Twenty-third addition (12 Dec, 14:40 UK; Watching of the twenty-second addition running, nothing of it read): the positives arms scored per problem
+
+Why. The population loss asks the learner for every valid string; a transformer experiment scores task success, where
+one valid answer per problem is enough. Read-out for the second score (`verified_positives_problems.py`): a problem
+is a top-level rule (the root's state, 9 of them, uniform and not learned), a solution any string that passes every
+check and shows that rule. From the stall checkpoint, `acc_own` and `acc_clean` as in Part B, 8 seeds, measured on
+200,000 own samples: pass rate per problem (lowest and highest of the 9), the top-level rules shown by passing
+samples, and the entropy of the forms of the three level-2 groups among the passing samples of a problem (27
+combinations in the world, ln 27 = 3.30). At the checkpoint (seed 0, read before this was written): pass rate 0.035
+to 0.039 over the problems, 9 rules shown, entropy 3.29.
+
+- R1 (fairly sure). `acc_own` after 768,000 accepted strings: the lowest pass rate over the 9 problems is at least
+  0.18 and all 9 rules are shown (entropy at least 2.1 of 2.20): no problem is lost. The entropy of solutions per
+  problem is at most 2.0: the loss of 10 nats is fewer different solutions per problem.
+- R2 (fairly sure). `acc_clean`: lowest pass rate at least 0.18, 9 rules, entropy of solutions at least 3.2.
+
+## Twenty-fourth addition (12 Dec, 14:59 UK; Watching, the stage-1 arms and `cross` of the twenty-second addition read, stage 2 running and not read): problems, and the own check on the small top
+
+Seen so far (twenty-second addition): own passed samples commit the small top in 16 of 16 seeds for both sizes, the
+three foreign sources leave it spread out; with 3 root states the committed rules are the three rules of one class in
+16 of 16 seeds (the commitment that uses the children equally), so counted per top-level rule or per class the
+committed learner covers less than the spread-out one. Two additions.
+
+(a) Problems. A transformer experiment gives the problem and scores the answer. Here: the problem is the class of the
+root (3 problems), given with every string, and the root has one state per problem (`--labeled`, `k_top` 3). The root
+state is then never read: for a teacher string it is the class of its root, for an own sample the problem it was
+written for; the levels below are read as before. The verdict asks that a string passes every check and shows the
+class of its problem. The world has three rules per problem (A = 0, 1, 2). On paper: maximum likelihood for one
+product row is the product of the marginals, and over the three rules of a class every child's class is uniform, so
+Watching leaves the root's rows flat whatever the number of teacher strings; a committed row writes one rule.
+Read-outs: `solve` (an own sample passes and shows its problem's class; `solve_min`: the lowest of the three
+problems; at most 0.26 while level 1 keeps its token noise), `top_right` (the root's probability of the three
+triples of the problem's class, 1/9 for a flat row). 16 seeds, Watching 10,240,000 teacher strings, then 3,000 steps
+of 256 accepted strings; arms `acc_own`, `acc_own_free`, `acc_twin` (frozen at its W), `acc_clean`, `acc_teacher`
+(foreign strings come with their own problem and are credited to its root state).
+- L1 (fairly sure). Watching: `top_right` within 0.03 of 0.111, `valid3` within 0.03 of 0.333, `solve` below 0.015,
+  in at least 14 of 16 seeds.
+- L2 (fairly sure for `acc_own_free`, unsure for `acc_own`: a rule per class cannot use the children equally, so
+  homeostasis works against it). At the end `top_right` at least 0.9 in at least 12 of 16 seeds; `solve_min` at
+  least 0.2 (`acc_own_free`, at least 14 of 16 seeds) and at least 0.15 (`acc_own`, at least 12 of 16).
+- L3 (fairly sure). `acc_clean`, `acc_teacher`, `acc_twin`: `top_right` at most 0.2 and `solve` at most 0.05 at the
+  end in at least 14 of 16 seeds (level 2 sharpens, the top stays flat: 0.26 / 9 = 0.029).
+- L4 (fairly sure). Population loss: the own arms end above their start; the foreign arms have their lowest loss
+  below their start.
+
+(b) The own check in place of the verdict on the small top without problems (`acc_self2` from W, `k_top` 6 and 3).
+- T1 (fairly sure, `k_top` 6). A state spread over two rules passes the check only with the rule its most probable
+  choices write, so the check breaks the tie by itself: precision of the check at least 0.9 at every evaluation,
+  `top_share` at least 0.9 and `valid3` at least 0.8 at the end, each in at least 12 of 16 seeds.
+- T2 (unsure, `k_top` 3). The precision of the check at W is 0.4: `valid3` at most 0.6 at the end in at least 10 of
+  16 seeds (the top commits to triples that are no rule, as at the unwritten level).
+
+## Twenty-fifth addition (12 Dec, 15:12 UK; read so far: all of the twenty-second addition including stage 2, Watching with problems (L1), `acc_self2` on the small top (T1, T2); practice with problems running, not read): what in a passed own sample is special
+
+On paper. For any source `p_src` that covers the passing strings,
+
+    < v(x) grad log p_W(x) >_{p_W}  =  < (p_W(x) / p_src(x)) v(x) grad log p_W(x) >_{p_src} :
+
+the step on passed own samples is the step on passed foreign strings weighted by the learner's own probability of
+them. So a passed own sample carries nothing that a passed foreign string lacks; what differs is the law the strings
+are drawn from, which for own samples sits on the learner's own choices. (The mirror image of the identity of the
+twentieth addition: own samples weighted by `p_star / p_W` are teacher strings.) Two foreign sources that have one of
+the two properties of that law each:
+- `acc_twin_P`: narrow, but not the learner's choices: the passed samples of a twin frozen at its `P` (it has
+  practiced and committed its own top), given to the learner at W.
+- `acc_teacher_self`: broad, but selected by the learner: teacher strings that pass the verdict and the learner's
+  second own check (the hard form of the weight `p_W`).
+Linearized at a flat top (`k_top` 3, a source of three rules, reader at its Sleep optimum): a state's excess share of
+a rule triples per replacement of its row, so a narrow foreign source should commit a blank top at least as fast as
+own samples do (rate 1.5).
+
+Runs: both arms from W, `k_top` 6 and 3, 16 seeds, 3,000 steps; rows now also count drawn strings (`G`). Stage 2
+(`acc_twin` from P) is rerun with the rule of every root state stored at the end (`--suffix _forms`; the stored run
+kept only counts): its `valid3` has been seen (it falls and comes back), the rules it ends on have not.
+
+- N1 (fairly sure for `k_top` 3, unsure for 6). `acc_twin_P`. `k_top` 3: `valid3` at least 0.9 at the end and the
+  three rules the learner ends on are the twin's, in at least 12 of 16 seeds; median crossing of `valid3` > 0.6 at
+  most 1.3 times that of `acc_own` (64,128 accepted strings). `k_top` 6: `valid3` at the end above `acc_teacher` of
+  the same seed in at least 12 of 16 seeds and at least 0.8 in at least 8 (the twin's own top is at 0.72 to 0.98).
+- N2 (fairly sure for `k_top` 6, unsure for 3). `acc_teacher_self`. `k_top` 6: `top_share` at least 0.9 in at least
+  12 of 16 seeds, `valid3` at the end at least 0.8 in the median and above `acc_teacher` of the same seed in at least
+  12 of 16. `k_top` 3 (a flat row's most probable triple is a rule in one case of three, and a state whose most
+  probable triple is no rule accepts no teacher string): at least one state committed in at least 12 of 16 seeds,
+  `valid3` at the end above `acc_teacher` of the same seed in at least 12 of 16, at least 0.9 in fewer than 8.
+- N3 (fairly sure). Draws. At the end `acc_own` accepts at least 0.2 of the strings it draws, `acc_teacher_self` at
+  most 0.13 (`k_top` 6) and 0.07 (`k_top` 3): once committed, own samples are 2 to 4 times cheaper per accepted
+  string. In the first 100 steps it is the other way round for `k_top` 6 (own below 0.06, self-selected teacher
+  strings above 0.08).
+- N4 (the read-out of stage 2; fairly sure). At the end of stage 2 with a practiced twin's passed samples the rules
+  the learner ends on are the twin's: all three in at least 12 of 16 seeds (`k_top` 3); at least 4 of 6 in at least
+  12 of 16 seeds (`k_top` 6).
+- N5 (with problems, run after practice with problems has finished; fairly sure). `acc_twin_P` from W: `top_right`
+  at least 0.9 and `solve_min` at least 0.2 at the end in at least 12 of 16 seeds (a row can copy the one rule the
+  twin shows for its problem). `acc_teacher_self` (the own check with the problem as root state): a row whose most
+  probable triple is no rule of its class accepts nothing, so `top_right` at the end at most 0.5 in at least 12 of
+  16 seeds (unsure).
+
+Reading. If N1 and N2 hold, the advantage of own passed samples over the teacher's and over a twin's of equal stage
+is the advantage of a source that sits on one choice per state, and own sampling is the way to such a source that
+needs neither another learner that has already practiced nor a second look at every teacher string; where they
+fail, something else in the own sample matters and has to be named.
+
+## Twenty-sixth addition (12 Dec, 15:48 UK; read so far: practice with problems (L2 to L4), N1, N4, N2 for 6 root states; N2 for 3 states and N5 partly, their last jobs running): the own share at which a state commits
+
+Why. Passed own samples alone lose the other ways of solving a problem, teacher strings alone leave the top flat.
+What does a mixture do, and how much of it has to be the learner's own?
+
+On paper (`dialect/mix_theory.py` in the scratchpad). One root state per problem; the world has n rules for the
+problem; the state writes its m children independently, with weight w_a on the child classes of rule a. Of the
+strings credited to the state a share alpha are its own passed samples, which show rule a with probability
+w_a^m / sum_b w_b^m, and 1 - alpha are teacher strings, which show every rule equally:
+
+    w  <-  alpha w^m / sum_b w_b^m  +  (1 - alpha) / n .
+
+At the flat point a deviation is multiplied by m alpha per replacement of the row: teacher strings alone, and any
+own share below 1/m, leave the state flat; above 1/m it commits in part. The threshold is set by the number of
+children that have to agree, not by the number of rules. For m = n = 3 the mass on the rules of the problem,
+sum_a w_a^3, at the fixed point is 0.111 for alpha up to 0.30, then 0.171 (alpha = 0.375), 0.282 (0.5), 0.577
+(0.75), 1 (1); the transition is weakly discontinuous (a committed branch exists from alpha = 0.32). For m = 2, 4, 6,
+9 the flat point loses stability at 0.50, 0.25, 0.17, 0.115.
+
+Run (`acc_own_mix:alpha`): the learner with problems from W, 3,000 steps of 512 strings, a share alpha of them own
+samples that pass the verdict and show their problem's class (as many for every problem, so that a problem that
+passes more often does not take the others' share) with credit where read at levels 2 and 3, the rest teacher
+strings with their problems in a classic wake step at every level; Sleep on 256 own samples; no homeostasis during
+practice. Shares 0.125, 0.25, 0.375, 0.5, 0.75, 1; 8 seeds.
+
+- M1 (fairly sure). `top_right` at the end within 0.05 of 0.111 for shares 0.125 and 0.25, and at least 0.95 for
+  share 1, each in at least 7 of 8 seeds.
+- M2 (unsure of the numbers: teacher strings are noisy and read with errors, which the theory takes as flat).
+  Medians of `top_right` at the end within 0.06 of 0.171, 0.282, 0.577 for shares 0.375, 0.5, 0.75; increasing with
+  the share from 0.25 on in at least 7 of 8 seeds.
+- M3 (fairly sure). `solve_min` at the end at least 0.2 for share 1 in at least 7 of 8 seeds, at most 0.05 for
+  shares 0.125 and 0.25, and increasing in the median over the shares in between.
+- M4 (fairly sure). Population loss at the end: within 0.25 of its value after Watching for shares 0.125 and 0.25;
+  increasing with the share from 0.375 on (medians); above 5 nats only for share 1.
+
+## Twenty-seventh addition (12 Dec, 16:26 UK; read so far: everything above, all runs of the twenty-second to twenty-sixth additions): a verdict the learner has learned
+
+Why. Where the learner has to choose, its own check fails as the verdict (T1, T2): the check asks whether the writer
+would write the string from its reading, and a state spread over two rules writes their mixtures as readily as the
+rules. So the commitment by own passed samples has so far needed a verdict from outside (the token verdict). A verdict
+of the learner's own need not go through its writer.
+
+The verdict from memory. At W the learner reads fresh teacher strings with its most probable states and counts, for
+every group, the triple of states of the group's three children (the three tokens at level 1), per problem at the
+root when problems are given. A triple is known if it was read more often than a uniform draw of triples would give
+(more than 1/27 at level 1, 1/729 above). A string passes if the triple of every group is known (at the root: known
+for its problem). The memory is built once, from 200,000 teacher strings at W, and kept through practice; it uses no
+tokens of the verdict, no labels of states and no parameter.
+
+On paper. In a teacher string a group shows a valid triple of child classes with probability 0.95^3 = 0.857 (0.79
+for tokens), on 243 of the 729 triples of child states (9 of 27 token triples). If the children's states were read
+without error a valid triple would be read 2.6 times as often as the uniform rate and an invalid one 0.21 times
+(tokens: 2.4 and 0.31). Misread children move mass from valid triples to their neighbors; with one child in three
+misread (more than the reader's error at level 1; its error at level 2 at the stall is not known to me) a valid
+triple is still read about 1.4 times as often as the uniform rate and an invalid one about 0.8 times. With 200,000
+strings the uniform rate is 274 counts per triple, so sampling noise is not the limit. What can go wrong: misreadings
+are not uniform, so single invalid triples next to many valid ones may come out known at the top, where the learner
+after Watching reads worst.
+If the memory separates valid from invalid triples, its verdict equals the token verdict on every string whose
+groups the reader reads right, which own samples that are valid below the failing group are. Practice with it should
+then go as with the token verdict. It is not bound to the learner's own rules: it knows the triples of all nine
+top-level rules, and it accepts valid strings of any source, so the teacher's and a twin's strings that pass it are
+the foreign arms already run (P3, L3).
+
+Runs (arm `acc_own_mem`; its first row, before any step, is the read-out at W; 16 seeds; no homeostasis
+during practice, as in `acc_own_free`):
+- K1 (fairly sure for levels 1 and 2, unsure for the top). At W, on 65,536 own samples and 65,536 teacher strings:
+  of the strings the memory passes, at least 0.95 pass the token verdict (and show the class of their problem, where
+  problems are given); of the strings that pass the token verdict, the memory passes at least 0.8; each in at least
+  12 of 16 seeds, for 3 and 6 root states and with problems.
+- K2 (fairly sure if K1 holds). Practice from W with the memory in place of the token verdict, 3,000 steps: `valid3`
+  at least 0.9 at the end in at least 12 of 16 seeds (3 and 6 states); with problems `top_right` at least 0.9 and
+  `solve_min` at least 0.2 in at least 12 of 16 seeds. Of the own samples the memory passes, at least 0.9 pass the
+  token verdict at every evaluation in at least 12 of 16 seeds (the memory is fixed while the reader moves).
+- K3 (on paper, read from the same rows; fairly sure). At the end of practice the memory still passes valid world
+  strings outside the learner's rules: of noise-free world strings at least 0.8, where the second own check of the
+  committed learner passes 3/9 and 6/9. So in context a learner that judges candidates by its memory would do as
+  well with a twin's candidates as with its own; the difference of X2 belongs to the own check.
+
+## Twenty-eighth addition (12 Dec, 16:44 UK; read: K1 to K3, all three failed; the counts of the top tables of seeds 0 and 5 of each learner): the memory with another threshold
+
+What was read. K1 failed for own samples: the memory is exact at levels 1 and 2 (9 and 243 known triples in every
+seed) but at the top it knows about 30 invalid triples next to the 243 valid ones (with problems about 55 next to 81
+per problem), so of the own samples it passes at W only 0.88 (3 states), 0.90 (6) and 0.59 (problems) pass the token
+verdict. K2 failed: practice with it takes the top to triples that are no rule (`valid3` 0.001 with 3 states, 0.49
+with 6; `top_right` 0.000 with problems), with the precision falling from the first evaluation on. In the two seeds
+looked at, the invalid triples the memory knows sit on a few states of each child (the states the reader gives most
+often when it misreads), so credit for them adds up on those states.
+Looked at after the fact, in seeds 0 and 5: with problems the valid triples of a table are read 2.8 to 4.9 times as
+often as the uniform rate and the invalid ones at most 1.7 times, so the uniform rate was the wrong place for the
+threshold and half of the table's largest rate separates the two exactly (0 invalid known, 0 valid missed, in all six
+tables). Without problems the two overlap (valid 1.0 to 2.3, invalid up to 1.5): the reader after Watching puts only
+half of the teacher's top-level triples on valid ones, and no threshold is exact.
+
+A repair after the fact, so the 14 other seeds are the test. Arm `acc_own_mem2`: as `acc_own_mem`, a triple is known
+if it was read at least half as often as the most frequent triple of its table. 16 seeds, 3,000 steps.
+- K4 (fairly sure). At W with problems: of the own samples the memory passes at least 0.98 pass the token verdict and
+  show their problem's class, and of those that do the memory passes at least 0.9, in at least 14 of 16 seeds.
+  Without problems the precision on own samples is below 0.95 in at least 12 of 16 seeds, for 3 and for 6 states.
+- K5 (unsure: the memory is fixed while the reader narrows with the writer; the first memory, read by the reader
+  after practice under the token verdict, passed only 0.27 and 0.29 of noise-free world strings in the two seeds).
+  With problems: `top_right` at least 0.9 and `solve_min` at least 0.2 at the end in at least 12 of 16 seeds.
+- K6 (fairly sure). Without problems practice ends as with the first memory: `valid3` below 0.6 at the end in at
+  least 10 of 16 seeds, for 3 and for 6 states.
+
 Results of all runs: `experiments/READBACK_CONTRAST_RESULTS.md` (every prediction above marked held or failed).

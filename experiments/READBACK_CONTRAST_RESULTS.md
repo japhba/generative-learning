@@ -573,6 +573,11 @@ What this says:
   noise (correlation over the grid 0.66 to 0.93), so the figure shows their difference.
 - Within a level the reading passes half 10 to 27 % before the written rule, also for a reader that is the exact
   inverse of the writer: the rule needs three children right, the class is read by a vote. No knowledge is ahead.
+  From the stall checkpoint S (three levels, 32 seeds, half time of the gain between start and end, per seed): reading
+  0.048 M and 0.068 M at levels 2 and 3, written rule 0.088 M and 0.163 M: the rule passes half 1.78 [1.42, 2.07] and
+  2.34 [2.17, 2.59] times later (`cws_sym`); with the reader set to the inverse of the writer (`cws`) 1.47 and 2.29;
+  with a reader from dreams (`cws_sleep`) 0.42 and 1.22; with a frozen reader the rules are written (0.20 to 0.83 at
+  level 3) and the reading does not move (0.257 to 0.259).
 - Reader and writer of a level take the same step at the same rate (`cws_sym`): tied by construction. The step is a
   reader-side statistic; by the rate law a writer with a smaller rate would be led by its reader (not run; the limit of
   a frozen writer is run V below).
